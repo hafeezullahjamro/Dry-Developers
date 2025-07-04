@@ -1,0 +1,38 @@
+import { Switch, Route } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import Landing from "@/pages/Landing";
+import Home from "@/pages/Home";
+import DeveloperDashboard from "@/pages/DeveloperDashboard";
+import AdminDashboard from "@/pages/AdminDashboard";
+import NotFound from "@/pages/not-found";
+import { Toaster } from "@/components/ui/toaster";
+
+function Router() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  return (
+    <Switch>
+      {isLoading || !isAuthenticated ? (
+        <Route path="/" component={Landing} />
+      ) : (
+        <>
+          <Route path="/" component={Home} />
+          <Route path="/developer" component={DeveloperDashboard} />
+          <Route path="/admin" component={AdminDashboard} />
+        </>
+      )}
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <div className="min-h-screen bg-dark text-white">
+      <Router />
+      <Toaster />
+    </div>
+  );
+}
+
+export default App;

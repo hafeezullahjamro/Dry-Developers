@@ -1,0 +1,367 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { z } from "zod";
+import {
+  insertProjectSchema,
+  insertTaskSchema,
+  insertClientRequestSchema,
+  insertNewsArticleSchema,
+  insertNotificationSchema,
+  insertRatingSchema,
+} from "@shared/schema";
+import multer from "multer";
+import path from "path";
+
+// Configure multer for file uploads
+const upload = multer({
+  dest: "uploads/",
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+    
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error("Invalid file type"));
+    }
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Public routes
+  app.get('/api/public/projects', async (req, res) => {
+    try {
+      const projects = await storage.getPublicProjects();
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching public projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  app.get('/api/public/developers', async (req, res) => {
+    try {
+      const developers = await storage.getApprovedDevelopers();
+      res.json(developers);
+    } catch (error) {
+      console.error("Error fetching developers:", error);
+      res.status(500).json({ message: "Failed to fetch developers" });
+    }
+  });
+
+  app.get('/api/public/news', async (req, res) => {
+    try {
+      const news = await storage.getPublishedNews();
+      res.json(news);
+    } catch (error) {
+      console.error("Error fetching news:", error);
+      res.status(500).json({ message: "Failed to fetch news" });
+    }
+  });
+
+  app.post('/api/public/client-request', upload.single('attachment'), async (req, res) => {
+    try {
+      const validatedData = insertClientRequestSchema.parse({
+        ...req.body,
+        attachmentUrl: req.file ? `/uploads/${req.file.filename}` : undefined,
+      });
+      
+      const request = await storage.createClientRequest(validatedData);
+      res.json(request);
+    } catch (error) {
+      console.error("Error creating client request:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create request" });
+      }
+    }
+  });
+
+  // Developer routes
+  app.get('/api/developer/tasks', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const tasks = await storage.getTasksByUser(userId);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching developer tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.patch('/api/developer/task/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const taskId = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      // Verify task belongs to user
+      const tasks = await storage.getTasksByUser(userId);
+      const task = tasks.find(t => t.id === taskId);
+      
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+
+      const updatedTask = await storage.updateTask(taskId, req.body);
+      res.json(updatedTask);
+    } catch (error) {
+      console.error("Error updating task:", error);
+      res.status(500).json({ message: "Failed to update task" });
+    }
+  });
+
+  app.get('/api/developer/notifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const notifications = await storage.getUserNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  app.patch('/api/developer/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const updatedUser = await storage.updateUserProfile(userId, req.body);
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // Admin routes
+  app.get('/api/admin/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching admin stats:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  app.get('/api/admin/developers', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const approved = await storage.getApprovedDevelopers();
+      const pending = await storage.getPendingDevelopers();
+      res.json({ approved, pending });
+    } catch (error) {
+      console.error("Error fetching developers:", error);
+      res.status(500).json({ message: "Failed to fetch developers" });
+    }
+  });
+
+  app.patch('/api/admin/developer/:id/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { status } = req.body;
+      const developerId = req.params.id;
+      
+      const updatedDeveloper = await storage.updateUserStatus(developerId, status);
+      
+      // Create notification for the developer
+      if (updatedDeveloper) {
+        await storage.createNotification({
+          userId: developerId,
+          title: `Application ${status}`,
+          message: `Your developer application has been ${status}.`,
+          type: status === 'approved' ? 'success' : 'info',
+        });
+      }
+      
+      res.json(updatedDeveloper);
+    } catch (error) {
+      console.error("Error updating developer status:", error);
+      res.status(500).json({ message: "Failed to update status" });
+    }
+  });
+
+  app.post('/api/admin/task', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const validatedData = insertTaskSchema.parse(req.body);
+      const task = await storage.createTask(validatedData);
+      
+      // Create notification for assigned developer
+      if (task.assignedTo) {
+        await storage.createNotification({
+          userId: task.assignedTo,
+          title: "New Task Assigned",
+          message: `You have been assigned a new task: ${task.title}`,
+          type: "info",
+        });
+      }
+      
+      res.json(task);
+    } catch (error) {
+      console.error("Error creating task:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid task data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create task" });
+      }
+    }
+  });
+
+  app.get('/api/admin/tasks', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const tasks = await storage.getTasks();
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.post('/api/admin/project', isAuthenticated, upload.single('image'), async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const validatedData = insertProjectSchema.parse({
+        ...req.body,
+        technologies: JSON.parse(req.body.technologies || '[]'),
+        imageUrl: req.file ? `/uploads/${req.file.filename}` : undefined,
+      });
+      
+      const project = await storage.createProject(validatedData);
+      res.json(project);
+    } catch (error) {
+      console.error("Error creating project:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid project data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create project" });
+      }
+    }
+  });
+
+  app.get('/api/admin/projects', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const projects = await storage.getProjects();
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  app.get('/api/admin/client-requests', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const requests = await storage.getClientRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching client requests:", error);
+      res.status(500).json({ message: "Failed to fetch requests" });
+    }
+  });
+
+  app.post('/api/admin/news', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const validatedData = insertNewsArticleSchema.parse({
+        ...req.body,
+        authorId: req.user.claims.sub,
+        publishedAt: req.body.isPublished ? new Date() : null,
+      });
+      
+      const article = await storage.createNewsArticle(validatedData);
+      res.json(article);
+    } catch (error) {
+      console.error("Error creating news article:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid article data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create article" });
+      }
+    }
+  });
+
+  app.post('/api/rating', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertRatingSchema.parse(req.body);
+      const rating = await storage.createRating(validatedData);
+      res.json(rating);
+    } catch (error) {
+      console.error("Error creating rating:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid rating data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create rating" });
+      }
+    }
+  });
+
+  // Serve uploaded files
+  app.use('/uploads', (req, res, next) => {
+    res.header('Access-Control-Allow-Origin', '*');
+    next();
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
