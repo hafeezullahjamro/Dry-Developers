@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import Logo from "@/components/Logo";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface NavbarProps {
   activeSection?: string;
@@ -31,7 +32,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
                 key={section}
                 onClick={() => scrollToSection(section)}
                 className={`capitalize transition-colors ${
-                  activeSection === section ? "text-primary" : "text-white hover:text-primary"
+                  activeSection === section ? "text-primary" : "text-primary dark:text-white hover:text-primary"
                 }`}
               >
                 {section}
@@ -41,6 +42,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
 
           {/* CTA Buttons */}
           <div className="hidden md:flex items-center space-x-4">
+            <ThemeToggle />
             <Button 
               onClick={() => window.location.href = "/api/login"}
               variant="ghost"

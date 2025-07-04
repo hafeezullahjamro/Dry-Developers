@@ -32,16 +32,16 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-dark text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <Navbar activeSection={activeSection} />
       <HeroSection />
       
       {/* About Section */}
-      <section id="about" className="py-20 bg-dark-light">
+      <section id="about" className="py-20 bg-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-4xl font-bold mb-6">About DRY Developers</h2>
-            <p className="text-xl text-gray-300 max-w-3xl mx-auto">
+            <p className="text-xl text-secondary dark:text-gray-300 max-w-3xl mx-auto">
               We're a university-based team of passionate developers who believe in the 
               DRY principle - Don't Repeat Yourself. We create efficient, scalable solutions 
               that solve real-world problems.
@@ -70,7 +70,7 @@ export default function Landing() {
                 <i className="fas fa-clock text-accent text-xl"></i>
               </div>
               <h3 className="text-xl font-semibold mb-4">Timely Delivery</h3>
-              <p className="text-gray-300">We understand the importance of deadlines and deliver on time, every time.</p>
+              <p className="text-secondary dark:text-gray-300">We understand the importance of deadlines and deliver on time, every time.</p>
             </div>
           </div>
         </div>
