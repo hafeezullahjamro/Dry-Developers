@@ -39,6 +39,11 @@ export const users = pgTable("users", {
   githubUrl: varchar("github_url"),
   linkedinUrl: varchar("linkedin_url"),
   position: varchar("position"), // e.g., "Full Stack Developer", "CEO"
+  experience: varchar("experience"), // e.g., "3+ years"
+  availability: varchar("availability"), // e.g., "full-time", "part-time"
+  hourlyRate: integer("hourly_rate"),
+  location: varchar("location"),
+  completedProjects: integer("completed_projects").default(0),
   rating: decimal("rating", { precision: 3, scale: 2 }).default("0.00"),
   totalEarnings: decimal("total_earnings", { precision: 10, scale: 2 }).default("0.00"),
   isActive: boolean("is_active").default(true),
@@ -54,7 +59,13 @@ export const projects = pgTable("projects", {
   technologies: jsonb("technologies").$type<string[]>().default([]),
   projectUrl: varchar("project_url"),
   githubUrl: varchar("github_url"),
-  status: varchar("status").default("active"), // active, archived
+  liveUrl: varchar("live_url"),
+  clientName: varchar("client_name"),
+  clientEmail: varchar("client_email"),
+  budget: integer("budget"),
+  timeline: varchar("timeline"),
+  progress: integer("progress").default(0),
+  status: varchar("status").default("active"), // active, archived, completed, in_progress
   isPublic: boolean("is_public").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -65,9 +76,12 @@ export const tasks = pgTable("tasks", {
   title: varchar("title").notNull(),
   description: text("description"),
   assignedTo: varchar("assigned_to").references(() => users.id),
+  projectId: integer("project_id").references(() => projects.id),
   status: varchar("status").default("pending"), // pending, in_progress, submitted, completed, rejected
   priority: varchar("priority").default("medium"), // low, medium, high
   dueDate: timestamp("due_date"),
+  estimatedHours: integer("estimated_hours"),
+  actualHours: integer("actual_hours"),
   progress: integer("progress").default(0), // 0-100
   payment: decimal("payment", { precision: 10, scale: 2 }).default("0.00"),
   isPaid: boolean("is_paid").default(false),
@@ -81,10 +95,14 @@ export const clientRequests = pgTable("client_requests", {
   id: serial("id").primaryKey(),
   name: varchar("name").notNull(),
   email: varchar("email").notNull(),
+  company: varchar("company"),
+  message: text("message").notNull(),
+  projectType: varchar("project_type"),
   budget: varchar("budget"),
-  description: text("description").notNull(),
+  timeline: varchar("timeline"),
+  description: text("description"),
   attachmentUrl: varchar("attachment_url"),
-  status: varchar("status").default("pending"), // pending, accepted, declined, completed
+  status: varchar("status").default("pending"), // pending, in_review, accepted, declined, completed
   assignedTo: varchar("assigned_to").references(() => users.id),
   estimatedCost: decimal("estimated_cost", { precision: 10, scale: 2 }),
   notes: text("notes"),

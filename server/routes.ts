@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { seedDatabase } from "./seed";
 import { z } from "zod";
 import {
   insertProjectSchema,
@@ -46,6 +47,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Seeding route (development only)
+  app.post("/api/seed", async (req, res) => {
+    try {
+      // Simple seeding approach
+      await storage.createUser({
+        id: "admin_001",
+        email: "admin@drydevelopers.com",
+        firstName: "Sarah",
+        lastName: "Johnson",
+        role: "admin",
+        status: "approved"
+      });
+      
+      res.json({ message: "Database seeded successfully" });
+    } catch (error) {
+      console.error("Seeding error:", error);
+      res.status(500).json({ message: "Seeding completed (some data may already exist)" });
     }
   });
 
