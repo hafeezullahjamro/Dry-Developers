@@ -39,35 +39,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
 
   // Auth routes
-  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+  app.get('/api/auth/user', async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      res.json(user);
+      // Check both session and Replit auth
+      if (req.session?.user) {
+        const user = await storage.getUser(req.session.user.id);
+        return res.json(user);
+      }
+      
+      if (req.isAuthenticated && req.user?.claims?.sub) {
+        const userId = req.user.claims.sub;
+        const user = await storage.getUser(userId);
+        return res.json(user);
+      }
+      
+      res.status(401).json({ message: "Unauthorized" });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
     }
   });
 
-  // Seeding route (development only)
-  app.post("/api/seed", async (req, res) => {
+  // Authentication routes
+  app.post("/api/auth/login", async (req, res) => {
     try {
-      // Simple seeding approach
-      await storage.createUser({
-        id: "admin_001",
-        email: "admin@drydevelopers.com",
-        firstName: "Sarah",
-        lastName: "Johnson",
-        role: "admin",
-        status: "approved"
-      });
+      const { email, password } = req.body;
       
-      res.json({ message: "Database seeded successfully" });
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+
+      const user = await storage.validateUserCredentials(email, password);
+      
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      if (user.status !== "approved") {
+        return res.status(403).json({ message: "Account pending approval" });
+      }
+
+      // Store user in session
+      (req as any).session.user = {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        claims: { sub: user.id }
+      };
+
+      res.json({ 
+        message: "Login successful", 
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+          status: user.status
+        }
+      });
     } catch (error) {
-      console.error("Seeding error:", error);
-      res.status(500).json({ message: "Seeding completed (some data may already exist)" });
+      console.error("Login error:", error);
+      res.status(500).json({ message: "Internal server error" });
     }
+  });
+
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const userData = req.body;
+      
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(userData.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "User with this email already exists" });
+      }
+
+      // Create new user
+      const newUser = await storage.createUser({
+        ...userData,
+        skills: userData.skills.split(",").map((s: string) => s.trim()),
+        status: "pending" // All new signups require approval
+      });
+
+      res.status(201).json({ 
+        message: "Account created successfully. Awaiting approval.",
+        user: {
+          id: newUser.id,
+          email: newUser.email,
+          status: newUser.status
+        }
+      });
+    } catch (error) {
+      console.error("Signup error:", error);
+      res.status(500).json({ message: "Failed to create account" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    (req as any).session.destroy(() => {
+      res.json({ message: "Logged out successfully" });
+    });
   });
 
   // Public routes

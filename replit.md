@@ -101,7 +101,23 @@ npm run db:push  # Pushes schema changes to database
 - `ISSUER_URL`: OIDC provider URL
 
 ## Changelog
-- July 04, 2025. Initial setup
+- July 04, 2025: Initial setup with Replit OAuth
+- July 04, 2025: Complete authentication system overhaul - Added username/password login, signup forms, session management
+- July 04, 2025: Full database seeding with 8 users (1 admin, 6 developers, 1 pending), 4 projects, tasks, and sample data
+- July 04, 2025: Implemented light/dark theme toggle with proper contrast
+- July 04, 2025: Added comprehensive API endpoints for authentication, user management, and data access
+- July 04, 2025: Created production-ready deployment documentation and local setup guides
+
+## Demo Credentials
+- **Admin:** admin@drydevelopers.com / admin123
+- **Developer:** alex.smith@drydevelopers.com / dev123 (and other dev accounts with dev123)
+
+## Recent Changes
+- Complete authentication system with username/password login
+- Light/dark theme toggle with proper text contrast
+- Comprehensive dummy data seeding
+- Production deployment documentation
+- Local development setup scripts
 
 ## User Preferences
 

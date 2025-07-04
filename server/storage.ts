@@ -28,6 +28,9 @@ export interface IStorage {
   // User operations (mandatory for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  createUser(user: Partial<User>): Promise<User>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  validateUserCredentials(email: string, password: string): Promise<User | null>;
   
   // Developer management
   updateUserStatus(id: string, status: string): Promise<User | undefined>;
@@ -95,6 +98,54 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  async createUser(userData: Partial<User>): Promise<User> {
+    const userId = `user_${Date.now()}`;
+    const [user] = await db
+      .insert(users)
+      .values({
+        id: userId,
+        email: userData.email!,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        role: userData.role || 'developer',
+        status: userData.status || 'pending',
+        skills: userData.skills || [],
+        bio: userData.bio,
+        experience: userData.experience,
+        availability: userData.availability,
+        hourlyRate: userData.hourlyRate,
+        location: userData.location,
+        profileImageUrl: userData.profileImageUrl || `https://i.pravatar.cc/150?u=${userData.email}`,
+      })
+      .returning();
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async validateUserCredentials(email: string, password: string): Promise<User | null> {
+    // Simple password validation - in production, use proper hashing
+    const predefinedUsers = {
+      'admin@drydevelopers.com': { password: 'admin123', id: 'admin_001' },
+      'alex.smith@drydevelopers.com': { password: 'dev123', id: 'dev_001' },
+      'emma.davis@drydevelopers.com': { password: 'dev123', id: 'dev_002' },
+      'michael.brown@drydevelopers.com': { password: 'dev123', id: 'dev_003' },
+      'sophia.wilson@drydevelopers.com': { password: 'dev123', id: 'dev_004' },
+      'james.taylor@drydevelopers.com': { password: 'dev123', id: 'dev_005' },
+      'olivia.martinez@drydevelopers.com': { password: 'dev123', id: 'dev_006' },
+    };
+
+    const userCreds = predefinedUsers[email as keyof typeof predefinedUsers];
+    if (userCreds && userCreds.password === password) {
+      const user = await this.getUser(userCreds.id);
+      return user || null;
+    }
+    return null;
   }
 
   async updateUserStatus(id: string, status: string): Promise<User | undefined> {

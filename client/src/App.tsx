@@ -1,6 +1,7 @@
 import { Switch, Route } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/Landing";
+import Login from "@/pages/Login";
 import Home from "@/pages/Home";
 import DeveloperDashboard from "@/pages/DeveloperDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
@@ -12,6 +13,7 @@ function Router() {
 
   return (
     <Switch>
+      <Route path="/login" component={Login} />
       {isLoading || !isAuthenticated ? (
         <Route path="/" component={Landing} />
       ) : (
@@ -28,7 +30,7 @@ function Router() {
 
 function App() {
   return (
-    <div className="min-h-screen bg-dark text-white">
+    <div className="min-h-screen bg-background text-foreground">
       <Router />
       <Toaster />
     </div>

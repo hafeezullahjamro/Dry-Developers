@@ -44,7 +44,7 @@ export default function Navbar({ activeSection }: NavbarProps) {
           <div className="hidden md:flex items-center space-x-4">
             <ThemeToggle />
             <Button 
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => window.location.href = "/login"}
               variant="ghost"
               size="sm"
               className="hover:text-primary"
