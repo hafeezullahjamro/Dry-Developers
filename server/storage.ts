@@ -6,6 +6,12 @@ import {
   newsArticles,
   notifications,
   ratings,
+  timeEntries,
+  invoices,
+  knowledgeBase,
+  meetings,
+  fileAttachments,
+  testimonials,
   type User,
   type UpsertUser,
   type Project,
@@ -20,6 +26,18 @@ import {
   type InsertNotification,
   type Rating,
   type InsertRating,
+  type TimeEntry,
+  type InsertTimeEntry,
+  type Invoice,
+  type InsertInvoice,
+  type KnowledgeBase,
+  type InsertKnowledgeBase,
+  type Meeting,
+  type InsertMeeting,
+  type FileAttachment,
+  type InsertFileAttachment,
+  type Testimonial,
+  type InsertTestimonial,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -76,6 +94,51 @@ export interface IStorage {
 
   // Dashboard stats
   getDashboardStats(): Promise<any>;
+
+  // Time tracking
+  createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
+  getTimeEntries(): Promise<TimeEntry[]>;
+  getTimeEntriesByUser(userId: string): Promise<TimeEntry[]>;
+  getTimeEntriesByProject(projectId: number): Promise<TimeEntry[]>;
+  updateTimeEntry(id: number, data: Partial<TimeEntry>): Promise<TimeEntry | undefined>;
+  deleteTimeEntry(id: number): Promise<void>;
+
+  // Invoice management
+  createInvoice(invoice: InsertInvoice): Promise<Invoice>;
+  getInvoices(): Promise<Invoice[]>;
+  getInvoicesByProject(projectId: number): Promise<Invoice[]>;
+  updateInvoice(id: number, data: Partial<Invoice>): Promise<Invoice | undefined>;
+  deleteInvoice(id: number): Promise<void>;
+
+  // Knowledge base
+  createKnowledgeArticle(article: InsertKnowledgeBase): Promise<KnowledgeBase>;
+  getKnowledgeArticles(): Promise<KnowledgeBase[]>;
+  getPublicKnowledgeArticles(): Promise<KnowledgeBase[]>;
+  getKnowledgeArticlesByCategory(category: string): Promise<KnowledgeBase[]>;
+  updateKnowledgeArticle(id: number, data: Partial<KnowledgeBase>): Promise<KnowledgeBase | undefined>;
+  deleteKnowledgeArticle(id: number): Promise<void>;
+
+  // Meeting management
+  createMeeting(meeting: InsertMeeting): Promise<Meeting>;
+  getMeetings(): Promise<Meeting[]>;
+  getMeetingsByUser(userId: string): Promise<Meeting[]>;
+  getMeetingsByProject(projectId: number): Promise<Meeting[]>;
+  updateMeeting(id: number, data: Partial<Meeting>): Promise<Meeting | undefined>;
+  deleteMeeting(id: number): Promise<void>;
+
+  // File management
+  createFileAttachment(file: InsertFileAttachment): Promise<FileAttachment>;
+  getFileAttachments(): Promise<FileAttachment[]>;
+  getFileAttachmentsByProject(projectId: number): Promise<FileAttachment[]>;
+  getFileAttachmentsByTask(taskId: number): Promise<FileAttachment[]>;
+  deleteFileAttachment(id: number): Promise<void>;
+
+  // Testimonials
+  createTestimonial(testimonial: InsertTestimonial): Promise<Testimonial>;
+  getTestimonials(): Promise<Testimonial[]>;
+  getPublicTestimonials(): Promise<Testimonial[]>;
+  updateTestimonial(id: number, data: Partial<Testimonial>): Promise<Testimonial | undefined>;
+  deleteTestimonial(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {

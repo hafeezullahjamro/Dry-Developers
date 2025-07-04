@@ -142,6 +142,98 @@ export const ratings = pgTable("ratings", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Time tracking for tasks and projects
+export const timeEntries = pgTable("time_entries", {
+  id: serial("id").primaryKey(),
+  taskId: integer("task_id").references(() => tasks.id),
+  projectId: integer("project_id").references(() => projects.id),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  description: text("description"),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time"),
+  duration: integer("duration"), // in minutes
+  hourlyRate: decimal("hourly_rate", { precision: 8, scale: 2 }),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }),
+  isApproved: boolean("is_approved").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Invoices and billing
+export const invoices = pgTable("invoices", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id),
+  clientName: varchar("client_name").notNull(),
+  clientEmail: varchar("client_email").notNull(),
+  invoiceNumber: varchar("invoice_number").unique().notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  tax: decimal("tax", { precision: 10, scale: 2 }).default("0.00"),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  status: varchar("status").default("draft"), // draft, sent, paid, overdue
+  dueDate: timestamp("due_date"),
+  paidDate: timestamp("paid_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Knowledge base and documentation
+export const knowledgeBase = pgTable("knowledge_base", {
+  id: serial("id").primaryKey(),
+  title: varchar("title").notNull(),
+  content: text("content").notNull(),
+  category: varchar("category").notNull(), // tutorial, guide, troubleshooting, api
+  tags: jsonb("tags").$type<string[]>().default([]),
+  authorId: varchar("author_id").references(() => users.id).notNull(),
+  isPublic: boolean("is_public").default(false),
+  views: integer("views").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Team meetings and events
+export const meetings = pgTable("meetings", {
+  id: serial("id").primaryKey(),
+  title: varchar("title").notNull(),
+  description: text("description"),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  meetingUrl: varchar("meeting_url"),
+  location: varchar("location"),
+  organizerId: varchar("organizer_id").references(() => users.id).notNull(),
+  attendees: jsonb("attendees").$type<string[]>().default([]),
+  projectId: integer("project_id").references(() => projects.id),
+  type: varchar("type").default("meeting"), // meeting, standup, review, planning
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// File uploads and attachments
+export const fileAttachments = pgTable("file_attachments", {
+  id: serial("id").primaryKey(),
+  fileName: varchar("file_name").notNull(),
+  originalName: varchar("original_name").notNull(),
+  fileSize: integer("file_size").notNull(),
+  mimeType: varchar("mime_type").notNull(),
+  filePath: varchar("file_path").notNull(),
+  uploadedBy: varchar("uploaded_by").references(() => users.id).notNull(),
+  projectId: integer("project_id").references(() => projects.id),
+  taskId: integer("task_id").references(() => tasks.id),
+  clientRequestId: integer("client_request_id").references(() => clientRequests.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Client feedback and testimonials
+export const testimonials = pgTable("testimonials", {
+  id: serial("id").primaryKey(),
+  clientName: varchar("client_name").notNull(),
+  clientCompany: varchar("client_company"),
+  clientPosition: varchar("client_position"),
+  content: text("content").notNull(),
+  rating: integer("rating").notNull(), // 1-5 stars
+  projectId: integer("project_id").references(() => projects.id),
+  isApproved: boolean("is_approved").default(false),
+  isPublic: boolean("is_public").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   tasks: many(tasks),
@@ -149,6 +241,10 @@ export const usersRelations = relations(users, ({ many }) => ({
   newsArticles: many(newsArticles),
   notifications: many(notifications),
   ratings: many(ratings),
+  timeEntries: many(timeEntries),
+  knowledgeBaseArticles: many(knowledgeBase),
+  organizedMeetings: many(meetings),
+  fileUploads: many(fileAttachments),
 }));
 
 export const tasksRelations = relations(tasks, ({ one, many }) => ({
@@ -191,6 +287,73 @@ export const ratingsRelations = relations(ratings, ({ one }) => ({
   }),
 }));
 
+// Additional relations for new tables
+export const timeEntriesRelations = relations(timeEntries, ({ one }) => ({
+  task: one(tasks, {
+    fields: [timeEntries.taskId],
+    references: [tasks.id],
+  }),
+  project: one(projects, {
+    fields: [timeEntries.projectId],
+    references: [projects.id],
+  }),
+  user: one(users, {
+    fields: [timeEntries.userId],
+    references: [users.id],
+  }),
+}));
+
+export const invoicesRelations = relations(invoices, ({ one }) => ({
+  project: one(projects, {
+    fields: [invoices.projectId],
+    references: [projects.id],
+  }),
+}));
+
+export const knowledgeBaseRelations = relations(knowledgeBase, ({ one }) => ({
+  author: one(users, {
+    fields: [knowledgeBase.authorId],
+    references: [users.id],
+  }),
+}));
+
+export const meetingsRelations = relations(meetings, ({ one }) => ({
+  organizer: one(users, {
+    fields: [meetings.organizerId],
+    references: [users.id],
+  }),
+  project: one(projects, {
+    fields: [meetings.projectId],
+    references: [projects.id],
+  }),
+}));
+
+export const fileAttachmentsRelations = relations(fileAttachments, ({ one }) => ({
+  uploader: one(users, {
+    fields: [fileAttachments.uploadedBy],
+    references: [users.id],
+  }),
+  project: one(projects, {
+    fields: [fileAttachments.projectId],
+    references: [projects.id],
+  }),
+  task: one(tasks, {
+    fields: [fileAttachments.taskId],
+    references: [tasks.id],
+  }),
+  clientRequest: one(clientRequests, {
+    fields: [fileAttachments.clientRequestId],
+    references: [clientRequests.id],
+  }),
+}));
+
+export const testimonialsRelations = relations(testimonials, ({ one }) => ({
+  project: one(projects, {
+    fields: [testimonials.projectId],
+    references: [projects.id],
+  }),
+}));
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -212,6 +375,24 @@ export type Notification = typeof notifications.$inferSelect;
 
 export type InsertRating = typeof ratings.$inferInsert;
 export type Rating = typeof ratings.$inferSelect;
+
+export type InsertTimeEntry = typeof timeEntries.$inferInsert;
+export type TimeEntry = typeof timeEntries.$inferSelect;
+
+export type InsertInvoice = typeof invoices.$inferInsert;
+export type Invoice = typeof invoices.$inferSelect;
+
+export type InsertKnowledgeBase = typeof knowledgeBase.$inferInsert;
+export type KnowledgeBase = typeof knowledgeBase.$inferSelect;
+
+export type InsertMeeting = typeof meetings.$inferInsert;
+export type Meeting = typeof meetings.$inferSelect;
+
+export type InsertFileAttachment = typeof fileAttachments.$inferInsert;
+export type FileAttachment = typeof fileAttachments.$inferSelect;
+
+export type InsertTestimonial = typeof testimonials.$inferInsert;
+export type Testimonial = typeof testimonials.$inferSelect;
 
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({

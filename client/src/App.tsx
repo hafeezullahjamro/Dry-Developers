@@ -5,6 +5,10 @@ import Login from "@/pages/Login";
 import Home from "@/pages/Home";
 import DeveloperDashboard from "@/pages/DeveloperDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
+import TimeTracking from "@/pages/TimeTracking";
+import KnowledgeBase from "@/pages/KnowledgeBase";
+import InvoiceManagement from "@/pages/InvoiceManagement";
+import MeetingCalendar from "@/pages/MeetingCalendar";
 import NotFound from "@/pages/not-found";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -21,6 +25,10 @@ function Router() {
           <Route path="/" component={Home} />
           <Route path="/developer" component={DeveloperDashboard} />
           <Route path="/admin" component={AdminDashboard} />
+          <Route path="/time-tracking" component={TimeTracking} />
+          <Route path="/knowledge-base" component={KnowledgeBase} />
+          <Route path="/invoices" component={InvoiceManagement} />
+          <Route path="/meetings" component={MeetingCalendar} />
         </>
       )}
       <Route component={NotFound} />
