@@ -131,7 +131,7 @@ export async function seedDatabase() {
     ];
 
     for (const dev of developers) {
-      await db.insert(users).values(dev).returning().catch(() => null);
+      await db.insert(users).values([dev]).returning().catch(() => null);
     }
 
     // Pending developer (waiting for approval)

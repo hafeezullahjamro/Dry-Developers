@@ -82,10 +82,11 @@ export default function Login() {
     },
     onSuccess: () => {
       toast({
-        title: "Success",
+        title: "Success", 
         description: "Welcome back! Redirecting to dashboard...",
       });
-      setTimeout(() => setLocation("/"), 1000);
+      // Force refresh the user query and redirect
+      window.location.href = "/";
     },
     onError: (error: any) => {
       toast({

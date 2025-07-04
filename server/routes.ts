@@ -34,6 +34,27 @@ const upload = multer({
   },
 });
 
+// Unified authentication middleware
+const isAuthenticatedUnified = async (req: any, res: any, next: any) => {
+  try {
+    // Check session-based auth first
+    if (req.session?.user) {
+      req.user = req.session.user;
+      return next();
+    }
+    
+    // Check Replit OAuth auth
+    if (req.isAuthenticated && req.user?.claims?.sub) {
+      return next();
+    }
+    
+    return res.status(401).json({ message: "Unauthorized" });
+  } catch (error) {
+    console.error("Auth middleware error:", error);
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+};
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
@@ -48,7 +69,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       if (req.isAuthenticated && req.user?.claims?.sub) {
-        const userId = req.user.claims.sub;
+        const userId = req.user.claims?.sub || req.user.id;
         const user = await storage.getUser(userId);
         return res.json(user);
       }
@@ -86,6 +107,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
         claims: { sub: user.id }
       };
+      
+      // Save session explicitly
+      await new Promise((resolve, reject) => {
+        (req as any).session.save((err: any) => {
+          if (err) reject(err);
+          else resolve(null);
+        });
+      });
 
       res.json({ 
         message: "Login successful", 
@@ -192,9 +221,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Developer routes
-  app.get('/api/developer/tasks', isAuthenticated, async (req: any, res) => {
+  app.get('/api/developer/tasks', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.claims?.sub || req.user.id;
       const tasks = await storage.getTasksByUser(userId);
       res.json(tasks);
     } catch (error) {
@@ -203,10 +232,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/developer/task/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/developer/task/:id', isAuthenticatedUnified, async (req: any, res) => {
     try {
       const taskId = parseInt(req.params.id);
-      const userId = req.user.claims.sub;
+      const userId = req.user.claims?.sub || req.user.id;
       
       // Verify task belongs to user
       const tasks = await storage.getTasksByUser(userId);
@@ -224,9 +253,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/developer/notifications', isAuthenticated, async (req: any, res) => {
+  app.get('/api/developer/notifications', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.claims?.sub || req.user.id;
       const notifications = await storage.getUserNotifications(userId);
       res.json(notifications);
     } catch (error) {
@@ -235,9 +264,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/developer/profile', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/developer/profile', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.claims?.sub || req.user.id;
       const updatedUser = await storage.updateUserProfile(userId, req.body);
       res.json(updatedUser);
     } catch (error) {
@@ -247,9 +276,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Admin routes
-  app.get('/api/admin/stats', isAuthenticated, async (req: any, res) => {
+  app.get('/api/admin/stats', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -262,9 +291,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/admin/developers', isAuthenticated, async (req: any, res) => {
+  app.get('/api/admin/developers', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -278,9 +307,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/admin/developer/:id/status', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/admin/developer/:id/status', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -307,9 +336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/admin/task', isAuthenticated, async (req: any, res) => {
+  app.post('/api/admin/task', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -338,9 +367,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/admin/tasks', isAuthenticated, async (req: any, res) => {
+  app.get('/api/admin/tasks', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -353,9 +382,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/admin/project', isAuthenticated, upload.single('image'), async (req: any, res) => {
+  app.post('/api/admin/project', isAuthenticatedUnified, upload.single('image'), async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -378,9 +407,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/admin/projects', isAuthenticated, async (req: any, res) => {
+  app.get('/api/admin/projects', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -393,9 +422,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/admin/client-requests', isAuthenticated, async (req: any, res) => {
+  app.get('/api/admin/client-requests', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
@@ -408,16 +437,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/admin/news', isAuthenticated, async (req: any, res) => {
+  app.post('/api/admin/news', isAuthenticatedUnified, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
       if (user?.role !== 'admin') {
         return res.status(403).json({ message: "Admin access required" });
       }
 
       const validatedData = insertNewsArticleSchema.parse({
         ...req.body,
-        authorId: req.user.claims.sub,
+        authorId: req.user.claims?.sub || req.user.id,
         publishedAt: req.body.isPublished ? new Date() : null,
       });
       
@@ -433,7 +462,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/rating', isAuthenticated, async (req: any, res) => {
+  app.post('/api/rating', isAuthenticatedUnified, async (req: any, res) => {
     try {
       const validatedData = insertRatingSchema.parse(req.body);
       const rating = await storage.createRating(validatedData);
