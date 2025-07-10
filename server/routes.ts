@@ -146,7 +146,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create new user
       const newUser = await storage.createUser({
         ...userData,
-        skills: userData.skills.split(",").map((s: string) => s.trim()),
+        skills: userData.skills ? userData.skills.split(",").map((s: string) => s.trim()) : [],
         status: "pending" // All new signups require approval
       });
 
