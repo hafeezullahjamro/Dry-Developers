@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { Users, CheckCircle, XCircle, UserPlus, Search, Filter } from "lucide-react";
+import { Users, CheckCircle, XCircle, UserPlus, Search, Filter, Trash2 } from "lucide-react";
 import AdminSidebar from "@/components/AdminSidebar";
 
 export default function AdminTeamManagement() {
@@ -51,6 +51,37 @@ export default function AdminTeamManagement() {
       toast({
         title: "Error",
         description: "Failed to update developer status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteDeveloperMutation = useMutation({
+    mutationFn: async (developerId: string) => {
+      return await apiRequest(`/api/admin/developer/${developerId}`, "DELETE");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/developers"] });
+      toast({
+        title: "Success",
+        description: "Developer deleted successfully",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to delete developer",
         variant: "destructive",
       });
     },
@@ -188,6 +219,7 @@ export default function AdminTeamManagement() {
                                   status: "approved"
                                 })}
                                 disabled={updateDeveloperStatusMutation.isPending}
+                                className="bg-green-600 hover:bg-green-700 text-white"
                               >
                                 <CheckCircle className="h-4 w-4 mr-1" />
                                 Approve
@@ -200,6 +232,7 @@ export default function AdminTeamManagement() {
                                   status: "rejected"
                                 })}
                                 disabled={updateDeveloperStatusMutation.isPending}
+                                className="bg-red-600 hover:bg-red-700 text-white"
                               >
                                 <XCircle className="h-4 w-4 mr-1" />
                                 Reject
@@ -237,7 +270,7 @@ export default function AdminTeamManagement() {
                             className="w-10 h-10 rounded-full object-cover"
                           />
                           <div className="flex-1">
-                            <h4 className="font-semibold text-sm">{dev.firstName} {dev.lastName}</h4>
+                            <h4 className="font-semibold text-sm text-foreground">{dev.firstName} {dev.lastName}</h4>
                             <p className="text-muted-foreground text-xs">{dev.email}</p>
                             <div className="flex items-center space-x-2 mt-1">
                               <Badge variant="outline" className="text-xs">
@@ -249,6 +282,21 @@ export default function AdminTeamManagement() {
                                 </Badge>
                               )}
                             </div>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                if (confirm(`Are you sure you want to delete ${dev.firstName} ${dev.lastName}?`)) {
+                                  deleteDeveloperMutation.mutate(dev.id);
+                                }
+                              }}
+                              disabled={deleteDeveloperMutation.isPending}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
                         </div>
                         {dev.skills && dev.skills.length > 0 && (

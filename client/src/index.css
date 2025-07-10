@@ -105,6 +105,28 @@ body {
     color: hsl(var(--text-muted));
   }
 
+  /* Force better text contrast for inputs and form elements */
+  input, textarea, select {
+    color: hsl(var(--foreground)) !important;
+    background-color: hsl(var(--background)) !important;
+  }
+
+  .dark input, .dark textarea, .dark select {
+    color: hsl(var(--foreground)) !important;
+    background-color: hsl(var(--card)) !important;
+  }
+
+  /* Ensure buttons have proper contrast */
+  button {
+    color: hsl(var(--foreground));
+  }
+
+  /* Force text to be visible in cards */
+  .card h1, .card h2, .card h3, .card h4, .card h5, .card h6,
+  .card p, .card span, .card div {
+    color: hsl(var(--foreground)) !important;
+  }
+
   .glassmorphism {
     background: rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(10px);
@@ -114,11 +136,6 @@ body {
   .dark .glassmorphism {
     background: rgba(255, 255, 255, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
-  }
-
-  .glassmorphism {
-    background: rgba(0, 0, 0, 0.05);
-    border: 1px solid rgba(0, 0, 0, 0.1);
   }
 
   .code-bg {

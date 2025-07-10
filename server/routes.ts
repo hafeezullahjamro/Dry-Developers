@@ -336,6 +336,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete developer (admin only)
+  app.delete('/api/admin/developer/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const developerId = req.params.id;
+      
+      // Don't allow deleting admin accounts
+      const developerToDelete = await storage.getUser(developerId);
+      if (developerToDelete?.role === 'admin') {
+        return res.status(403).json({ message: "Cannot delete admin accounts" });
+      }
+      
+      // Note: In a real app, you might want to soft delete or archive instead
+      // For now we'll implement a proper deletion via storage
+      await storage.deleteUser(developerId);
+      
+      res.json({ message: "Developer deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting developer:", error);
+      res.status(500).json({ message: "Failed to delete developer" });
+    }
+  });
+
   app.post('/api/admin/task', isAuthenticatedUnified, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.claims?.sub || req.user.id);
@@ -379,6 +406,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching tasks:", error);
       res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  // Update task (admin only)
+  app.patch('/api/admin/task/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const taskId = parseInt(req.params.id);
+      const task = await storage.updateTask(taskId, req.body);
+      
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating task:", error);
+      res.status(500).json({ message: "Failed to update task" });
+    }
+  });
+
+  // Delete task (admin only)
+  app.delete('/api/admin/task/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const taskId = parseInt(req.params.id);
+      await storage.deleteTask(taskId);
+      res.json({ message: "Task deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      res.status(500).json({ message: "Failed to delete task" });
     }
   });
 

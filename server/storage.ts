@@ -49,6 +49,7 @@ export interface IStorage {
   createUser(user: Partial<User>): Promise<User>;
   getUserByEmail(email: string): Promise<User | undefined>;
   validateUserCredentials(email: string, password: string): Promise<User | null>;
+  deleteUser(id: string): Promise<void>;
   
   // Developer management
   updateUserStatus(id: string, status: string): Promise<User | undefined>;
@@ -209,6 +210,17 @@ export class DatabaseStorage implements IStorage {
       return user || null;
     }
     return null;
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    // Delete related data first
+    await db.delete(tasks).where(eq(tasks.assignedTo, id));
+    await db.delete(notifications).where(eq(notifications.userId, id));
+    await db.delete(timeEntries).where(eq(timeEntries.userId, id));
+    await db.delete(ratings).where(eq(ratings.developerId, id));
+    
+    // Finally delete the user
+    await db.delete(users).where(eq(users.id, id));
   }
 
   async updateUserStatus(id: string, status: string): Promise<User | undefined> {
