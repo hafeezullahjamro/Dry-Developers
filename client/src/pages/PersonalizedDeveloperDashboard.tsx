@@ -100,15 +100,16 @@ export default function PersonalizedDeveloperDashboard() {
   });
 
   // Calculate personalized stats
+  const tasksCompleted = tasks.filter(t => t.status === 'completed').length;
   const stats: DeveloperStats = {
-    tasksCompleted: tasks.filter(t => t.status === 'completed').length,
+    tasksCompleted,
     totalEarnings: timeEntries
       .filter(t => t.isApproved)
       .reduce((sum, t) => sum + parseFloat(t.totalAmount || '0'), 0),
     hoursWorked: timeEntries.reduce((sum, t) => sum + (t.duration / 60), 0),
     avgRating: parseFloat(user?.rating || '0'),
     currentStreak: 5, // Calculated based on consecutive completion days
-    completionRate: tasks.length > 0 ? (stats.tasksCompleted / tasks.length) * 100 : 0,
+    completionRate: tasks.length > 0 ? (tasksCompleted / tasks.length) * 100 : 0,
   };
 
   const activeTasks = tasks.filter(t => t.status === 'in_progress');
