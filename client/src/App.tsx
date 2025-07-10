@@ -29,6 +29,7 @@ function Router() {
           <Route path="/knowledge-base" component={KnowledgeBase} />
           <Route path="/invoices" component={InvoiceManagement} />
           <Route path="/meetings" component={TeamCalendar} />
+          <Route path="/team-calendar" component={TeamCalendar} />
         </>
       )}
       <Route component={NotFound} />

@@ -373,11 +373,144 @@ export async function seedDatabase() {
       await db.insert(ratings).values(rating).returning().catch(() => null);
     }
 
+    // Seed advanced features data
+    await seedAdvancedFeatures();
+
     console.log("Database seeding completed successfully!");
     return true;
 
   } catch (error) {
     console.error("Error seeding database:", error);
     return false;
+  }
+}
+
+// Add sample data for advanced features
+async function seedAdvancedFeatures() {
+  try {
+    console.log("🔧 Seeding advanced features...");
+
+    // Import storage after the schema imports
+    const { storage } = await import('./storage');
+
+    // Time tracking entries
+    const timeEntries = [
+      {
+        userId: "dev_001",
+        projectId: 1,
+        description: "Frontend development for user dashboard",
+        startTime: new Date("2025-01-10T09:00:00Z"),
+        endTime: new Date("2025-01-10T13:00:00Z"),
+        totalHours: 4,
+        hourlyRate: 60,
+        totalAmount: 240,
+        isApproved: true,
+      },
+      {
+        userId: "dev_002",
+        projectId: 2,
+        description: "API design and implementation",
+        startTime: new Date("2025-01-09T10:00:00Z"),
+        endTime: new Date("2025-01-09T16:00:00Z"),
+        totalHours: 6,
+        hourlyRate: 70,
+        totalAmount: 420,
+        isApproved: true,
+      },
+    ];
+
+    for (const entry of timeEntries) {
+      await storage.createTimeEntry(entry);
+    }
+
+    // Knowledge base articles
+    const articles = [
+      {
+        title: "React Best Practices Guide",
+        content: "A comprehensive guide to React development best practices including component organization, state management, and performance optimization. This covers hooks, context, component patterns, and more...",
+        category: "Development",
+        tags: ["react", "javascript", "frontend", "best-practices"],
+        isPublic: true,
+        authorId: "dev_001",
+        views: 45,
+      },
+      {
+        title: "Client Communication Guidelines",
+        content: "Essential guidelines for professional client communication including email templates, meeting protocols, and project updates. Learn how to manage expectations and deliver clear updates...",
+        category: "Client Communication",
+        tags: ["communication", "client", "professional"],
+        isPublic: false,
+        authorId: "admin_001",
+        views: 23,
+      },
+    ];
+
+    for (const article of articles) {
+      await storage.createKnowledgeArticle(article);
+    }
+
+    // Invoices
+    const invoices = [
+      {
+        invoiceNumber: "INV-001",
+        clientName: "TechStart Inc",
+        clientEmail: "billing@techstart.com",
+        projectId: 1,
+        amount: 5000,
+        taxAmount: 500,
+        totalAmount: 5500,
+        description: "E-commerce platform development - Phase 1",
+        dueDate: new Date("2025-02-10"),
+        status: "sent" as const,
+      },
+      {
+        invoiceNumber: "INV-002",
+        clientName: "Innovation Labs",
+        clientEmail: "accounts@innovationlabs.com",
+        projectId: 2,
+        amount: 8000,
+        taxAmount: 800,
+        totalAmount: 8800,
+        description: "Mobile app development - Complete project",
+        dueDate: new Date("2025-02-15"),
+        status: "draft" as const,
+      },
+    ];
+
+    for (const invoice of invoices) {
+      await storage.createInvoice(invoice);
+    }
+
+    // Meetings
+    const meetings = [
+      {
+        title: "Weekly Team Standup",
+        description: "Regular team sync and progress updates",
+        startTime: new Date("2025-01-15T10:00:00Z"),
+        endTime: new Date("2025-01-15T11:00:00Z"),
+        organizerId: "admin_001",
+        attendees: ["dev_001", "dev_002", "dev_003"],
+        meetingLink: "https://meet.google.com/abc-def-ghi",
+        projectId: 1,
+      },
+      {
+        title: "Client Review Meeting",
+        description: "Project milestone review with TechStart Inc",
+        startTime: new Date("2025-01-16T14:00:00Z"),
+        endTime: new Date("2025-01-16T15:30:00Z"),
+        organizerId: "admin_001",
+        attendees: ["dev_001", "dev_002"],
+        meetingLink: "https://zoom.us/j/123456789",
+        projectId: 1,
+      },
+    ];
+
+    for (const meeting of meetings) {
+      await storage.createMeeting(meeting);
+    }
+
+    console.log("✅ Advanced features seeded successfully!");
+  } catch (error) {
+    console.error("❌ Error seeding advanced features:", error);
   }
 }
