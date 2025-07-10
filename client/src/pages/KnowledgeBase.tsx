@@ -1,419 +1,493 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Search, Plus, BookOpen, Eye, Edit, Trash2, Tag } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { Book, Plus, Search, Tag, Eye, Edit, Trash2 } from "lucide-react";
+import { format } from "date-fns";
+
+interface KnowledgeArticle {
+  id: number;
+  title: string;
+  content: string;
+  category: string;
+  tags: string[];
+  isPublic: boolean;
+  authorId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const categories = [
+  "Development",
+  "Design", 
+  "Project Management",
+  "Client Communication",
+  "Tools & Resources",
+  "Company Policies",
+  "Best Practices",
+  "Troubleshooting"
+];
 
 export default function KnowledgeBase() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [editingArticle, setEditingArticle] = useState<any>(null);
+  const [editingArticle, setEditingArticle] = useState<KnowledgeArticle | null>(null);
   const [newArticle, setNewArticle] = useState({
     title: "",
     content: "",
-    category: "guide",
+    category: "Development",
     tags: "",
     isPublic: false,
   });
 
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-
-  const { data: articles = [], isLoading } = useQuery({
+  const { data: articles = [], isLoading } = useQuery<KnowledgeArticle[]>({
     queryKey: ["/api/knowledge-base"],
+    enabled: !!user,
   });
 
-  const createMutation = useMutation({
+  const createArticleMutation = useMutation({
     mutationFn: async (data: any) => {
-      return apiRequest("/api/knowledge-base", {
-        method: "POST",
-        body: JSON.stringify({
-          ...data,
-          tags: data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean),
-        }),
+      return await apiRequest("/api/knowledge-base", "POST", {
+        ...data,
+        tags: data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean),
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/knowledge-base"] });
       setIsCreateDialogOpen(false);
-      setNewArticle({ title: "", content: "", category: "guide", tags: "", isPublic: false });
-      toast({ title: "Article created successfully" });
+      setNewArticle({
+        title: "",
+        content: "",
+        category: "Development",
+        tags: "",
+        isPublic: false,
+      });
+      toast({
+        title: "Success",
+        description: "Knowledge article created successfully",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create article",
+        variant: "destructive",
+      });
     },
   });
 
-  const updateMutation = useMutation({
+  const updateArticleMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return apiRequest(`/api/knowledge-base/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          ...data,
-          tags: data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean),
-        }),
+      return await apiRequest(`/api/knowledge-base/${id}`, "PATCH", {
+        ...data,
+        tags: typeof data.tags === 'string' 
+          ? data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean)
+          : data.tags,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/knowledge-base"] });
       setEditingArticle(null);
-      toast({ title: "Article updated successfully" });
+      toast({
+        title: "Success",
+        description: "Article updated successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update article",
+        variant: "destructive",
+      });
     },
   });
 
-  const deleteMutation = useMutation({
+  const deleteArticleMutation = useMutation({
     mutationFn: async (id: number) => {
-      return apiRequest(`/api/knowledge-base/${id}`, { method: "DELETE" });
+      return await apiRequest(`/api/knowledge-base/${id}`, "DELETE");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/knowledge-base"] });
-      toast({ title: "Article deleted successfully" });
+      toast({
+        title: "Success",
+        description: "Article deleted successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to delete article",
+        variant: "destructive",
+      });
     },
   });
 
-  const categories = [
-    { value: "all", label: "All Categories" },
-    { value: "tutorial", label: "Tutorials" },
-    { value: "guide", label: "Guides" },
-    { value: "troubleshooting", label: "Troubleshooting" },
-    { value: "api", label: "API Documentation" },
-  ];
-
-  const filteredArticles = articles.filter((article: any) => {
+  const filteredArticles = articles.filter(article => {
     const matchesSearch = article.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         article.content.toLowerCase().includes(searchTerm.toLowerCase());
+                         article.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         article.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesCategory = selectedCategory === "all" || article.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    createMutation.mutate(newArticle);
-  };
-
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingArticle) {
-      updateMutation.mutate({ id: editingArticle.id, data: editingArticle });
+  const handleCreateArticle = () => {
+    if (!newArticle.title.trim() || !newArticle.content.trim()) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
     }
+    createArticleMutation.mutate(newArticle);
   };
 
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case "tutorial": return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200";
-      case "guide": return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200";
-      case "troubleshooting": return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200";
-      case "api": return "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200";
-      default: return "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200";
-    }
+  const handleUpdateArticle = () => {
+    if (!editingArticle) return;
+    updateArticleMutation.mutate({
+      id: editingArticle.id,
+      data: {
+        title: editingArticle.title,
+        content: editingArticle.content,
+        category: editingArticle.category,
+        tags: editingArticle.tags,
+        isPublic: editingArticle.isPublic,
+      },
+    });
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold">Knowledge Base</h1>
-            <p className="text-muted-foreground">Internal documentation and guides</p>
-          </div>
-          
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                New Article
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Create New Article</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleCreateSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium mb-2">Title</label>
-                  <Input
-                    value={newArticle.title}
-                    onChange={(e) => setNewArticle({ ...newArticle, title: e.target.value })}
-                    placeholder="Article title"
-                    required
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium mb-2">Category</label>
-                  <Select
-                    value={newArticle.category}
-                    onValueChange={(value) => setNewArticle({ ...newArticle, category: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tutorial">Tutorial</SelectItem>
-                      <SelectItem value="guide">Guide</SelectItem>
-                      <SelectItem value="troubleshooting">Troubleshooting</SelectItem>
-                      <SelectItem value="api">API Documentation</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2">Tags (comma-separated)</label>
-                  <Input
-                    value={newArticle.tags}
-                    onChange={(e) => setNewArticle({ ...newArticle, tags: e.target.value })}
-                    placeholder="react, javascript, api"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2">Content</label>
-                  <Textarea
-                    value={newArticle.content}
-                    onChange={(e) => setNewArticle({ ...newArticle, content: e.target.value })}
-                    placeholder="Article content (supports Markdown)"
-                    rows={10}
-                    required
-                  />
-                </div>
-
-                <div className="flex justify-between">
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      checked={newArticle.isPublic}
-                      onChange={(e) => setNewArticle({ ...newArticle, isPublic: e.target.checked })}
-                    />
-                    <span className="text-sm">Make public</span>
-                  </label>
-                  
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={createMutation.isPending}>
-                      Create Article
-                    </Button>
-                  </div>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {/* Search and Filters */}
-        <div className="flex gap-4 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search articles..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-          
-          <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-            <SelectTrigger className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {categories.map((category) => (
-                <SelectItem key={category.value} value={category.value}>
-                  {category.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Articles Grid */}
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        ) : filteredArticles.length === 0 ? (
-          <Card>
-            <CardContent className="text-center py-12">
-              <BookOpen className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No articles found</h3>
-              <p className="text-muted-foreground">
-                {searchTerm || selectedCategory !== "all" 
-                  ? "Try adjusting your search criteria" 
-                  : "Start by creating your first knowledge base article"}
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredArticles.map((article: any) => (
-              <Card key={article.id} className="hover:shadow-lg transition-shadow">
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <CardTitle className="text-lg line-clamp-2">{article.title}</CardTitle>
-                      <div className="flex items-center gap-2 mt-2">
-                        <Badge className={getCategoryColor(article.category)}>
-                          {article.category}
-                        </Badge>
-                        {article.isPublic && (
-                          <Badge variant="outline" className="text-xs">
-                            Public
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </CardHeader>
-                
-                <CardContent>
-                  <p className="text-muted-foreground text-sm line-clamp-3 mb-4">
-                    {article.content.substring(0, 150)}...
-                  </p>
-                  
-                  {article.tags && article.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-4">
-                      {article.tags.slice(0, 3).map((tag: string, index: number) => (
-                        <Badge key={index} variant="secondary" className="text-xs">
-                          <Tag className="h-3 w-3 mr-1" />
-                          {tag}
-                        </Badge>
-                      ))}
-                      {article.tags.length > 3 && (
-                        <Badge variant="secondary" className="text-xs">
-                          +{article.tags.length - 3}
-                        </Badge>
-                      )}
-                    </div>
-                  )}
-                  
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Eye className="h-3 w-3" />
-                      {article.views || 0} views
-                    </div>
-                    
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setEditingArticle({ 
-                          ...article, 
-                          tags: article.tags?.join(", ") || "" 
-                        })}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => deleteMutation.mutate(article.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+  if (isLoading) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-32 bg-gray-200 rounded"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <div key={i} className="h-48 bg-gray-200 rounded"></div>
             ))}
           </div>
-        )}
+        </div>
+      </div>
+    );
+  }
 
-        {/* Edit Dialog */}
-        {editingArticle && (
-          <Dialog open={!!editingArticle} onOpenChange={() => setEditingArticle(null)}>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Edit Article</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleEditSubmit} className="space-y-4">
+  return (
+    <div className="container mx-auto p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold">Knowledge Base</h1>
+          <p className="text-muted-foreground">Centralized documentation and resources</p>
+        </div>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="h-4 w-4 mr-2" />
+              New Article
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Create New Article</DialogTitle>
+              <DialogDescription>
+                Add a new knowledge base article to help your team
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium">Title</label>
+                <Input
+                  placeholder="Article title"
+                  value={newArticle.title}
+                  onChange={(e) => setNewArticle(prev => ({ ...prev, title: e.target.value }))}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Title</label>
-                  <Input
-                    value={editingArticle.title}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, title: e.target.value })}
-                    required
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium mb-2">Category</label>
-                  <Select
-                    value={editingArticle.category}
-                    onValueChange={(value) => setEditingArticle({ ...editingArticle, category: value })}
+                  <label className="text-sm font-medium">Category</label>
+                  <select
+                    className="w-full p-2 border rounded-md"
+                    value={newArticle.category}
+                    onChange={(e) => setNewArticle(prev => ({ ...prev, category: e.target.value }))}
                   >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tutorial">Tutorial</SelectItem>
-                      <SelectItem value="guide">Guide</SelectItem>
-                      <SelectItem value="troubleshooting">Troubleshooting</SelectItem>
-                      <SelectItem value="api">API Documentation</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    {categories.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
                 </div>
-
                 <div>
-                  <label className="block text-sm font-medium mb-2">Tags (comma-separated)</label>
+                  <label className="text-sm font-medium">Tags (comma separated)</label>
                   <Input
-                    value={editingArticle.tags}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, tags: e.target.value })}
-                    placeholder="react, javascript, api"
+                    placeholder="react, tutorial, backend"
+                    value={newArticle.tags}
+                    onChange={(e) => setNewArticle(prev => ({ ...prev, tags: e.target.value }))}
                   />
                 </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Content</label>
+                <Textarea
+                  placeholder="Write your article content here..."
+                  className="min-h-32"
+                  value={newArticle.content}
+                  onChange={(e) => setNewArticle(prev => ({ ...prev, content: e.target.value }))}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="isPublic"
+                  checked={newArticle.isPublic}
+                  onChange={(e) => setNewArticle(prev => ({ ...prev, isPublic: e.target.checked }))}
+                />
+                <label htmlFor="isPublic" className="text-sm font-medium">
+                  Make this article public
+                </label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreateArticle} disabled={createArticleMutation.isPending}>
+                {createArticleMutation.isPending ? "Creating..." : "Create Article"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
 
-                <div>
-                  <label className="block text-sm font-medium mb-2">Content</label>
-                  <Textarea
-                    value={editingArticle.content}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, content: e.target.value })}
-                    rows={10}
-                    required
-                  />
-                </div>
+      {/* Search and Filter */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+          <Input
+            placeholder="Search articles..."
+            className="pl-10"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <select
+          className="px-3 py-2 border rounded-md"
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+        >
+          <option value="all">All Categories</option>
+          {categories.map(cat => (
+            <option key={cat} value={cat}>{cat}</option>
+          ))}
+        </select>
+      </div>
 
-                <div className="flex justify-between">
-                  <label className="flex items-center space-x-2">
-                    <input
-                      type="checkbox"
-                      checked={editingArticle.isPublic}
-                      onChange={(e) => setEditingArticle({ ...editingArticle, isPublic: e.target.checked })}
-                    />
-                    <span className="text-sm">Make public</span>
-                  </label>
-                  
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" onClick={() => setEditingArticle(null)}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={updateMutation.isPending}>
-                      Update Article
-                    </Button>
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Total Articles</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{articles.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Categories</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{new Set(articles.map(a => a.category)).size}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Public Articles</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{articles.filter(a => a.isPublic).length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Search Results</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{filteredArticles.length}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Articles Grid */}
+      {filteredArticles.length === 0 ? (
+        <Card>
+          <CardContent className="text-center py-8">
+            <Book className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground">
+              {searchTerm || selectedCategory !== "all" 
+                ? "No articles match your search criteria" 
+                : "No articles yet. Create your first knowledge base article!"}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredArticles.map((article) => (
+            <Card key={article.id} className="hover:shadow-md transition-shadow">
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="space-y-1">
+                    <CardTitle className="text-lg">{article.title}</CardTitle>
+                    <Badge variant="secondary">{article.category}</Badge>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {article.isPublic && (
+                      <Badge variant="outline">
+                        <Eye className="h-3 w-3 mr-1" />
+                        Public
+                      </Badge>
+                    )}
                   </div>
                 </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground text-sm mb-4 line-clamp-3">
+                  {article.content.substring(0, 150)}...
+                </p>
+                <div className="flex flex-wrap gap-1 mb-4">
+                  {article.tags.slice(0, 3).map((tag, index) => (
+                    <Badge key={index} variant="outline" className="text-xs">
+                      <Tag className="h-3 w-3 mr-1" />
+                      {tag}
+                    </Badge>
+                  ))}
+                  {article.tags.length > 3 && (
+                    <Badge variant="outline" className="text-xs">
+                      +{article.tags.length - 3} more
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground mb-4">
+                  <span>Created {format(new Date(article.createdAt), "MMM d, yyyy")}</span>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEditingArticle(article)}
+                  >
+                    <Edit className="h-3 w-3 mr-1" />
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => deleteArticleMutation.mutate(article.id)}
+                  >
+                    <Trash2 className="h-3 w-3 mr-1" />
+                    Delete
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Edit Article Dialog */}
+      {editingArticle && (
+        <Dialog open={!!editingArticle} onOpenChange={() => setEditingArticle(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Edit Article</DialogTitle>
+              <DialogDescription>
+                Update your knowledge base article
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium">Title</label>
+                <Input
+                  value={editingArticle.title}
+                  onChange={(e) => setEditingArticle(prev => prev ? { ...prev, title: e.target.value } : null)}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Category</label>
+                  <select
+                    className="w-full p-2 border rounded-md"
+                    value={editingArticle.category}
+                    onChange={(e) => setEditingArticle(prev => prev ? { ...prev, category: e.target.value } : null)}
+                  >
+                    {categories.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Tags (comma separated)</label>
+                  <Input
+                    value={editingArticle.tags.join(", ")}
+                    onChange={(e) => setEditingArticle(prev => prev ? { 
+                      ...prev, 
+                      tags: e.target.value.split(",").map(tag => tag.trim()).filter(Boolean)
+                    } : null)}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Content</label>
+                <Textarea
+                  className="min-h-32"
+                  value={editingArticle.content}
+                  onChange={(e) => setEditingArticle(prev => prev ? { ...prev, content: e.target.value } : null)}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="editIsPublic"
+                  checked={editingArticle.isPublic}
+                  onChange={(e) => setEditingArticle(prev => prev ? { ...prev, isPublic: e.target.checked } : null)}
+                />
+                <label htmlFor="editIsPublic" className="text-sm font-medium">
+                  Make this article public
+                </label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingArticle(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleUpdateArticle} disabled={updateArticleMutation.isPending}>
+                {updateArticleMutation.isPending ? "Updating..." : "Update Article"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

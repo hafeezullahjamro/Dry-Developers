@@ -1,79 +1,79 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { 
-  FileText, 
-  Plus, 
-  Download, 
-  Send, 
-  DollarSign, 
-  Calendar,
-  Search,
-  Filter
-} from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { FileText, Plus, DollarSign, Calendar, Download, Eye, Edit, Send } from "lucide-react";
+import { format } from "date-fns";
+
+interface Invoice {
+  id: number;
+  invoiceNumber: string;
+  clientName: string;
+  clientEmail: string;
+  projectId?: number;
+  amount: number;
+  taxAmount: number;
+  totalAmount: number;
+  description: string;
+  dueDate: string;
+  status: "draft" | "sent" | "paid" | "overdue";
+  createdAt: string;
+  updatedAt: string;
+}
+
+const statusColors = {
+  draft: "secondary",
+  sent: "default",
+  paid: "default",
+  overdue: "destructive",
+} as const;
 
 export default function InvoiceManagement() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [newInvoice, setNewInvoice] = useState({
     clientName: "",
     clientEmail: "",
-    amount: "",
-    tax: "",
-    dueDate: "",
-    notes: "",
-    projectId: "",
+    projectId: undefined as number | undefined,
+    amount: 0,
+    taxRate: 10,
+    description: "",
+    dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days from now
   });
 
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-
-  const { data: invoices = [], isLoading } = useQuery({
+  const { data: invoices = [], isLoading } = useQuery<Invoice[]>({
     queryKey: ["/api/invoices"],
+    enabled: !!user,
   });
 
   const { data: projects = [] } = useQuery({
-    queryKey: ["/api/admin/projects"],
+    queryKey: ["/api/projects"],
+    enabled: !!user,
   });
 
-  const createMutation = useMutation({
+  const createInvoiceMutation = useMutation({
     mutationFn: async (data: any) => {
-      const invoiceNumber = `INV-${new Date().getFullYear()}-${Date.now()}`;
-      const amount = parseFloat(data.amount);
-      const tax = parseFloat(data.tax || "0");
-      const totalAmount = amount + tax;
+      const taxAmount = (data.amount * data.taxRate) / 100;
+      const totalAmount = data.amount + taxAmount;
+      const invoiceNumber = `INV-${Date.now()}`;
       
-      return apiRequest("/api/invoices", {
-        method: "POST",
-        body: JSON.stringify({
-          ...data,
-          invoiceNumber,
-          amount,
-          tax,
-          totalAmount,
-          projectId: data.projectId ? parseInt(data.projectId) : null,
-        }),
+      return await apiRequest("/api/invoices", "POST", {
+        ...data,
+        invoiceNumber,
+        taxAmount,
+        totalAmount,
+        status: "draft",
       });
     },
     onSuccess: () => {
@@ -82,358 +82,439 @@ export default function InvoiceManagement() {
       setNewInvoice({
         clientName: "",
         clientEmail: "",
-        amount: "",
-        tax: "",
-        dueDate: "",
-        notes: "",
-        projectId: "",
+        projectId: undefined,
+        amount: 0,
+        taxRate: 10,
+        description: "",
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       });
-      toast({ title: "Invoice created successfully" });
+      toast({
+        title: "Success",
+        description: "Invoice created successfully",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create invoice",
+        variant: "destructive",
+      });
     },
   });
 
-  const updateStatusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: number; status: string }) => {
-      return apiRequest(`/api/invoices/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ 
-          status,
-          ...(status === "paid" && { paidDate: new Date().toISOString() })
-        }),
-      });
+  const updateInvoiceMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return await apiRequest(`/api/invoices/${id}`, "PATCH", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
-      toast({ title: "Invoice status updated" });
+      setEditingInvoice(null);
+      toast({
+        title: "Success",
+        description: "Invoice updated successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update invoice",
+        variant: "destructive",
+      });
     },
   });
 
-  const filteredInvoices = invoices.filter((invoice: any) => {
-    const matchesSearch = 
-      invoice.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invoice.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invoice.clientEmail.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === "all" || invoice.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "draft": return "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200";
-      case "sent": return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200";
-      case "paid": return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200";
-      case "overdue": return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200";
-      default: return "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200";
+  const handleCreateInvoice = () => {
+    if (!newInvoice.clientName.trim() || !newInvoice.clientEmail.trim() || newInvoice.amount <= 0) {
+      toast({
+        title: "Error",
+        description: "Please fill in all required fields",
+        variant: "destructive",
+      });
+      return;
     }
+    createInvoiceMutation.mutate(newInvoice);
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    createMutation.mutate(newInvoice);
+  const handleStatusChange = (invoice: Invoice, newStatus: string) => {
+    updateInvoiceMutation.mutate({
+      id: invoice.id,
+      data: { status: newStatus },
+    });
   };
 
-  const totalAmount = filteredInvoices.reduce((sum: number, invoice: any) => sum + (invoice.totalAmount || 0), 0);
-  const paidAmount = filteredInvoices
-    .filter((invoice: any) => invoice.status === "paid")
-    .reduce((sum: number, invoice: any) => sum + (invoice.totalAmount || 0), 0);
-  const pendingAmount = totalAmount - paidAmount;
+  const generateInvoicePDF = (invoice: Invoice) => {
+    // This would typically generate a PDF or open a print dialog
+    toast({
+      title: "PDF Generation",
+      description: "Invoice PDF would be generated here",
+    });
+  };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold">Invoice Management</h1>
-            <p className="text-muted-foreground">Create and manage client invoices</p>
-          </div>
-          
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                New Invoice
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Create New Invoice</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleCreateSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Client Name</label>
-                    <Input
-                      value={newInvoice.clientName}
-                      onChange={(e) => setNewInvoice({ ...newInvoice, clientName: e.target.value })}
-                      placeholder="Client full name"
-                      required
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Client Email</label>
-                    <Input
-                      type="email"
-                      value={newInvoice.clientEmail}
-                      onChange={(e) => setNewInvoice({ ...newInvoice, clientEmail: e.target.value })}
-                      placeholder="client@example.com"
-                      required
-                    />
-                  </div>
-                </div>
+  const totalRevenue = invoices
+    .filter(inv => inv.status === "paid")
+    .reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-                <div>
-                  <label className="block text-sm font-medium mb-2">Related Project (Optional)</label>
-                  <Select
-                    value={newInvoice.projectId}
-                    onValueChange={(value) => setNewInvoice({ ...newInvoice, projectId: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a project" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">No project</SelectItem>
-                      {projects.map((project: any) => (
-                        <SelectItem key={project.id} value={project.id.toString()}>
-                          {project.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+  const pendingAmount = invoices
+    .filter(inv => inv.status === "sent")
+    .reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Amount ($)</label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={newInvoice.amount}
-                      onChange={(e) => setNewInvoice({ ...newInvoice, amount: e.target.value })}
-                      placeholder="1000.00"
-                      required
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Tax ($)</label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={newInvoice.tax}
-                      onChange={(e) => setNewInvoice({ ...newInvoice, tax: e.target.value })}
-                      placeholder="80.00"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Due Date</label>
-                    <Input
-                      type="date"
-                      value={newInvoice.dueDate}
-                      onChange={(e) => setNewInvoice({ ...newInvoice, dueDate: e.target.value })}
-                    />
-                  </div>
-                </div>
+  const overdueAmount = invoices
+    .filter(inv => inv.status === "overdue")
+    .reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-                <div>
-                  <label className="block text-sm font-medium mb-2">Notes</label>
-                  <Textarea
-                    value={newInvoice.notes}
-                    onChange={(e) => setNewInvoice({ ...newInvoice, notes: e.target.value })}
-                    placeholder="Additional notes or terms"
-                    rows={3}
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={createMutation.isPending}>
-                    Create Invoice
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-muted-foreground text-sm">Total Revenue</p>
-                  <p className="text-2xl font-bold">${totalAmount.toFixed(2)}</p>
-                </div>
-                <DollarSign className="h-8 w-8 text-primary" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-muted-foreground text-sm">Paid Amount</p>
-                  <p className="text-2xl font-bold text-green-600">${paidAmount.toFixed(2)}</p>
-                </div>
-                <DollarSign className="h-8 w-8 text-green-600" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-muted-foreground text-sm">Pending Amount</p>
-                  <p className="text-2xl font-bold text-amber-600">${pendingAmount.toFixed(2)}</p>
-                </div>
-                <DollarSign className="h-8 w-8 text-amber-600" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Search and Filters */}
-        <div className="flex gap-4 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search invoices..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-          
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="sent">Sent</SelectItem>
-              <SelectItem value="paid">Paid</SelectItem>
-              <SelectItem value="overdue">Overdue</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Invoices List */}
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        ) : filteredInvoices.length === 0 ? (
-          <Card>
-            <CardContent className="text-center py-12">
-              <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No invoices found</h3>
-              <p className="text-muted-foreground">
-                {searchTerm || statusFilter !== "all" 
-                  ? "Try adjusting your search criteria" 
-                  : "Create your first invoice to get started"}
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {filteredInvoices.map((invoice: any) => (
-              <Card key={invoice.id} className="hover:shadow-lg transition-shadow">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-4 mb-2">
-                        <h3 className="font-semibold text-lg">{invoice.invoiceNumber}</h3>
-                        <Badge className={getStatusColor(invoice.status)}>
-                          {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                        </Badge>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">Client</p>
-                          <p className="font-medium">{invoice.clientName}</p>
-                          <p className="text-muted-foreground">{invoice.clientEmail}</p>
-                        </div>
-                        
-                        <div>
-                          <p className="text-muted-foreground">Amount</p>
-                          <p className="font-medium text-lg">${invoice.totalAmount.toFixed(2)}</p>
-                          {invoice.tax > 0 && (
-                            <p className="text-muted-foreground">Tax: ${invoice.tax.toFixed(2)}</p>
-                          )}
-                        </div>
-                        
-                        <div>
-                          <p className="text-muted-foreground">Due Date</p>
-                          <p className="font-medium">
-                            {invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : "No due date"}
-                          </p>
-                          {invoice.paidDate && (
-                            <p className="text-green-600 text-sm">
-                              Paid: {new Date(invoice.paidDate).toLocaleDateString()}
-                            </p>
-                          )}
-                        </div>
-                        
-                        <div>
-                          <p className="text-muted-foreground">Created</p>
-                          <p className="font-medium">
-                            {new Date(invoice.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                      </div>
-                      
-                      {invoice.notes && (
-                        <div className="mt-3 p-3 bg-muted rounded-lg">
-                          <p className="text-sm">{invoice.notes}</p>
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="flex flex-col gap-2 ml-6">
-                      {invoice.status === "draft" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateStatusMutation.mutate({ id: invoice.id, status: "sent" })}
-                          className="gap-2"
-                        >
-                          <Send className="h-4 w-4" />
-                          Send
-                        </Button>
-                      )}
-                      
-                      {invoice.status === "sent" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateStatusMutation.mutate({ id: invoice.id, status: "paid" })}
-                          className="gap-2"
-                        >
-                          <DollarSign className="h-4 w-4" />
-                          Mark Paid
-                        </Button>
-                      )}
-                      
-                      <Button variant="ghost" size="sm" className="gap-2">
-                        <Download className="h-4 w-4" />
-                        Download
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+  if (isLoading) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-24 bg-gray-200 rounded"></div>
             ))}
           </div>
-        )}
+          <div className="h-96 bg-gray-200 rounded"></div>
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold">Invoice Management</h1>
+          <p className="text-muted-foreground">Create and manage client invoices</p>
+        </div>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="h-4 w-4 mr-2" />
+              New Invoice
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Create New Invoice</DialogTitle>
+              <DialogDescription>
+                Generate a new invoice for your client
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Client Name</label>
+                  <Input
+                    placeholder="Client company name"
+                    value={newInvoice.clientName}
+                    onChange={(e) => setNewInvoice(prev => ({ ...prev, clientName: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Client Email</label>
+                  <Input
+                    type="email"
+                    placeholder="client@company.com"
+                    value={newInvoice.clientEmail}
+                    onChange={(e) => setNewInvoice(prev => ({ ...prev, clientEmail: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Project (Optional)</label>
+                <select
+                  className="w-full p-2 border rounded-md"
+                  value={newInvoice.projectId || ""}
+                  onChange={(e) => setNewInvoice(prev => ({ ...prev, projectId: e.target.value ? parseInt(e.target.value) : undefined }))}
+                >
+                  <option value="">Select a project</option>
+                  {projects.map((project: any) => (
+                    <option key={project.id} value={project.id}>
+                      {project.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Description</label>
+                <Textarea
+                  placeholder="Invoice description or work details"
+                  value={newInvoice.description}
+                  onChange={(e) => setNewInvoice(prev => ({ ...prev, description: e.target.value }))}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Amount ($)</label>
+                  <Input
+                    type="number"
+                    value={newInvoice.amount}
+                    onChange={(e) => setNewInvoice(prev => ({ ...prev, amount: parseFloat(e.target.value) || 0 }))}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Tax Rate (%)</label>
+                  <Input
+                    type="number"
+                    value={newInvoice.taxRate}
+                    onChange={(e) => setNewInvoice(prev => ({ ...prev, taxRate: parseFloat(e.target.value) || 0 }))}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Due Date</label>
+                  <Input
+                    type="date"
+                    value={newInvoice.dueDate}
+                    onChange={(e) => setNewInvoice(prev => ({ ...prev, dueDate: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <div className="flex justify-between text-sm">
+                  <span>Subtotal:</span>
+                  <span>${newInvoice.amount.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span>Tax ({newInvoice.taxRate}%):</span>
+                  <span>${((newInvoice.amount * newInvoice.taxRate) / 100).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <span>Total:</span>
+                  <span>${(newInvoice.amount + (newInvoice.amount * newInvoice.taxRate) / 100).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreateInvoice} disabled={createInvoiceMutation.isPending}>
+                {createInvoiceMutation.isPending ? "Creating..." : "Create Invoice"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">${totalRevenue.toFixed(2)}</div>
+            <p className="text-xs text-muted-foreground">Paid invoices</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Pending</CardTitle>
+            <Calendar className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">${pendingAmount.toFixed(2)}</div>
+            <p className="text-xs text-muted-foreground">Awaiting payment</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Overdue</CardTitle>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">${overdueAmount.toFixed(2)}</div>
+            <p className="text-xs text-muted-foreground">Past due date</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Invoices</CardTitle>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{invoices.length}</div>
+            <p className="text-xs text-muted-foreground">All time</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Invoices List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Invoices</CardTitle>
+          <CardDescription>Manage your client invoices</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {invoices.length === 0 ? (
+            <div className="text-center py-8">
+              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground">No invoices yet. Create your first invoice!</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {invoices.map((invoice) => (
+                <div key={invoice.id} className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-medium">{invoice.invoiceNumber}</h3>
+                      <Badge variant={statusColors[invoice.status]}>
+                        {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{invoice.clientName}</p>
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <span>Due: {format(new Date(invoice.dueDate), "MMM d, yyyy")}</span>
+                      <span>${invoice.totalAmount.toFixed(2)}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {invoice.status === "draft" && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleStatusChange(invoice, "sent")}
+                      >
+                        <Send className="h-4 w-4 mr-1" />
+                        Send
+                      </Button>
+                    )}
+                    {invoice.status === "sent" && (
+                      <Button
+                        size="sm"
+                        onClick={() => handleStatusChange(invoice, "paid")}
+                      >
+                        Mark Paid
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => generateInvoicePDF(invoice)}
+                    >
+                      <Download className="h-4 w-4 mr-1" />
+                      PDF
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingInvoice(invoice)}
+                    >
+                      <Edit className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Edit Invoice Dialog */}
+      {editingInvoice && (
+        <Dialog open={!!editingInvoice} onOpenChange={() => setEditingInvoice(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Edit Invoice</DialogTitle>
+              <DialogDescription>
+                Update invoice details
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Client Name</label>
+                  <Input
+                    value={editingInvoice.clientName}
+                    onChange={(e) => setEditingInvoice(prev => prev ? { ...prev, clientName: e.target.value } : null)}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Client Email</label>
+                  <Input
+                    type="email"
+                    value={editingInvoice.clientEmail}
+                    onChange={(e) => setEditingInvoice(prev => prev ? { ...prev, clientEmail: e.target.value } : null)}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Description</label>
+                <Textarea
+                  value={editingInvoice.description}
+                  onChange={(e) => setEditingInvoice(prev => prev ? { ...prev, description: e.target.value } : null)}
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Amount ($)</label>
+                  <Input
+                    type="number"
+                    value={editingInvoice.amount}
+                    onChange={(e) => setEditingInvoice(prev => prev ? { ...prev, amount: parseFloat(e.target.value) || 0 } : null)}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Due Date</label>
+                  <Input
+                    type="date"
+                    value={editingInvoice.dueDate}
+                    onChange={(e) => setEditingInvoice(prev => prev ? { ...prev, dueDate: e.target.value } : null)}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Status</label>
+                  <select
+                    className="w-full p-2 border rounded-md"
+                    value={editingInvoice.status}
+                    onChange={(e) => setEditingInvoice(prev => prev ? { ...prev, status: e.target.value as any } : null)}
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="sent">Sent</option>
+                    <option value="paid">Paid</option>
+                    <option value="overdue">Overdue</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditingInvoice(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => editingInvoice && updateInvoiceMutation.mutate({
+                  id: editingInvoice.id,
+                  data: {
+                    clientName: editingInvoice.clientName,
+                    clientEmail: editingInvoice.clientEmail,
+                    description: editingInvoice.description,
+                    amount: editingInvoice.amount,
+                    dueDate: editingInvoice.dueDate,
+                    status: editingInvoice.status,
+                  },
+                })}
+                disabled={updateInvoiceMutation.isPending}
+              >
+                {updateInvoiceMutation.isPending ? "Updating..." : "Update Invoice"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -483,6 +483,191 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
 
+  // Time tracking routes
+  app.get('/api/time-entries', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.user.id;
+      const timeEntries = await storage.getTimeEntriesByUser(userId);
+      res.json(timeEntries);
+    } catch (error) {
+      console.error("Error fetching time entries:", error);
+      res.status(500).json({ message: "Failed to fetch time entries" });
+    }
+  });
+
+  app.post('/api/time-entries', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const timeEntry = await storage.createTimeEntry(req.body);
+      res.status(201).json(timeEntry);
+    } catch (error) {
+      console.error("Error creating time entry:", error);
+      res.status(500).json({ message: "Failed to create time entry" });
+    }
+  });
+
+  app.patch('/api/time-entries/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const timeEntry = await storage.updateTimeEntry(parseInt(req.params.id), req.body);
+      if (!timeEntry) {
+        return res.status(404).json({ message: "Time entry not found" });
+      }
+      res.json(timeEntry);
+    } catch (error) {
+      console.error("Error updating time entry:", error);
+      res.status(500).json({ message: "Failed to update time entry" });
+    }
+  });
+
+  app.delete('/api/time-entries/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      await storage.deleteTimeEntry(parseInt(req.params.id));
+      res.json({ message: "Time entry deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting time entry:", error);
+      res.status(500).json({ message: "Failed to delete time entry" });
+    }
+  });
+
+  // Knowledge base routes
+  app.get('/api/knowledge-base', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const articles = await storage.getKnowledgeArticles();
+      res.json(articles);
+    } catch (error) {
+      console.error("Error fetching knowledge articles:", error);
+      res.status(500).json({ message: "Failed to fetch knowledge articles" });
+    }
+  });
+
+  app.post('/api/knowledge-base', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.user.id;
+      const article = await storage.createKnowledgeArticle({
+        ...req.body,
+        authorId: userId,
+      });
+      res.status(201).json(article);
+    } catch (error) {
+      console.error("Error creating knowledge article:", error);
+      res.status(500).json({ message: "Failed to create knowledge article" });
+    }
+  });
+
+  app.patch('/api/knowledge-base/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const article = await storage.updateKnowledgeArticle(parseInt(req.params.id), req.body);
+      if (!article) {
+        return res.status(404).json({ message: "Knowledge article not found" });
+      }
+      res.json(article);
+    } catch (error) {
+      console.error("Error updating knowledge article:", error);
+      res.status(500).json({ message: "Failed to update knowledge article" });
+    }
+  });
+
+  app.delete('/api/knowledge-base/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      await storage.deleteKnowledgeArticle(parseInt(req.params.id));
+      res.json({ message: "Knowledge article deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting knowledge article:", error);
+      res.status(500).json({ message: "Failed to delete knowledge article" });
+    }
+  });
+
+  // Invoice management routes
+  app.get('/api/invoices', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const invoices = await storage.getInvoices();
+      res.json(invoices);
+    } catch (error) {
+      console.error("Error fetching invoices:", error);
+      res.status(500).json({ message: "Failed to fetch invoices" });
+    }
+  });
+
+  app.post('/api/invoices', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const invoice = await storage.createInvoice(req.body);
+      res.status(201).json(invoice);
+    } catch (error) {
+      console.error("Error creating invoice:", error);
+      res.status(500).json({ message: "Failed to create invoice" });
+    }
+  });
+
+  app.patch('/api/invoices/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const invoice = await storage.updateInvoice(parseInt(req.params.id), req.body);
+      if (!invoice) {
+        return res.status(404).json({ message: "Invoice not found" });
+      }
+      res.json(invoice);
+    } catch (error) {
+      console.error("Error updating invoice:", error);
+      res.status(500).json({ message: "Failed to update invoice" });
+    }
+  });
+
+  app.delete('/api/invoices/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      await storage.deleteInvoice(parseInt(req.params.id));
+      res.json({ message: "Invoice deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting invoice:", error);
+      res.status(500).json({ message: "Failed to delete invoice" });
+    }
+  });
+
+  // Meeting/Calendar routes
+  app.get('/api/meetings', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const meetings = await storage.getMeetings();
+      res.json(meetings);
+    } catch (error) {
+      console.error("Error fetching meetings:", error);
+      res.status(500).json({ message: "Failed to fetch meetings" });
+    }
+  });
+
+  app.post('/api/meetings', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.user.id;
+      const meeting = await storage.createMeeting({
+        ...req.body,
+        organizerId: userId,
+      });
+      res.status(201).json(meeting);
+    } catch (error) {
+      console.error("Error creating meeting:", error);
+      res.status(500).json({ message: "Failed to create meeting" });
+    }
+  });
+
+  app.patch('/api/meetings/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const meeting = await storage.updateMeeting(parseInt(req.params.id), req.body);
+      if (!meeting) {
+        return res.status(404).json({ message: "Meeting not found" });
+      }
+      res.json(meeting);
+    } catch (error) {
+      console.error("Error updating meeting:", error);
+      res.status(500).json({ message: "Failed to update meeting" });
+    }
+  });
+
+  app.delete('/api/meetings/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      await storage.deleteMeeting(parseInt(req.params.id));
+      res.json({ message: "Meeting deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting meeting:", error);
+      res.status(500).json({ message: "Failed to delete meeting" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
