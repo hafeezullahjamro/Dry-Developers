@@ -10,7 +10,9 @@ import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
 
-export default function DeveloperDashboard() {
+export { default } from "./PersonalizedDeveloperDashboard";
+
+function DeveloperDashboard() {
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
