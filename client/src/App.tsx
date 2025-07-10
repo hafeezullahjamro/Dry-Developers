@@ -5,6 +5,10 @@ import Login from "@/pages/Login";
 import Home from "@/pages/Home";
 import DeveloperDashboard from "@/pages/DeveloperDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
+import AdminTeamManagement from "@/pages/AdminTeamManagement";
+import AdminProjects from "@/pages/AdminProjects";
+import AdminClientRequests from "@/pages/AdminClientRequests";
+import AdminNews from "@/pages/AdminNews";
 import TimeTracking from "@/pages/TimeTracking";
 import KnowledgeBase from "@/pages/KnowledgeBase";
 import InvoiceManagement from "@/pages/InvoiceManagement";
@@ -25,6 +29,10 @@ function Router() {
           <Route path="/" component={Home} />
           <Route path="/developer" component={DeveloperDashboard} />
           <Route path="/admin" component={AdminDashboard} />
+          <Route path="/admin/team" component={AdminTeamManagement} />
+          <Route path="/admin/projects" component={AdminProjects} />
+          <Route path="/admin/requests" component={AdminClientRequests} />
+          <Route path="/admin/news" component={AdminNews} />
           <Route path="/time-tracking" component={TimeTracking} />
           <Route path="/knowledge-base" component={KnowledgeBase} />
           <Route path="/invoices" component={InvoiceManagement} />

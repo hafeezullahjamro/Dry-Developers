@@ -437,6 +437,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin news routes
+  app.get('/api/admin/news', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const articles = await storage.getAllNews();
+      res.json(articles);
+    } catch (error) {
+      console.error("Error fetching news articles:", error);
+      res.status(500).json({ message: "Failed to fetch articles" });
+    }
+  });
+
   app.post('/api/admin/news', isAuthenticatedUnified, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.claims?.sub || req.user.id);
@@ -447,7 +463,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertNewsArticleSchema.parse({
         ...req.body,
         authorId: req.user.claims?.sub || req.user.id,
-        publishedAt: req.body.isPublished ? new Date() : null,
+        publishedAt: req.body.status === 'published' ? new Date() : null,
       });
       
       const article = await storage.createNewsArticle(validatedData);
@@ -459,6 +475,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.status(500).json({ message: "Failed to create article" });
       }
+    }
+  });
+
+  app.patch('/api/admin/news/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const articleId = parseInt(req.params.id);
+      const article = await storage.updateNewsArticle(articleId, req.body);
+      
+      if (!article) {
+        return res.status(404).json({ message: "Article not found" });
+      }
+      
+      res.json(article);
+    } catch (error) {
+      console.error("Error updating news article:", error);
+      res.status(500).json({ message: "Failed to update article" });
+    }
+  });
+
+  app.delete('/api/admin/news/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const articleId = parseInt(req.params.id);
+      await storage.deleteNewsArticle(articleId);
+      res.json({ message: "Article deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting news article:", error);
+      res.status(500).json({ message: "Failed to delete article" });
+    }
+  });
+
+  // Admin project management routes
+  app.patch('/api/admin/project/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const projectId = parseInt(req.params.id);
+      const project = await storage.updateProject(projectId, req.body);
+      
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      
+      res.json(project);
+    } catch (error) {
+      console.error("Error updating project:", error);
+      res.status(500).json({ message: "Failed to update project" });
+    }
+  });
+
+  app.delete('/api/admin/project/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const projectId = parseInt(req.params.id);
+      await storage.deleteProject(projectId);
+      res.json({ message: "Project deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting project:", error);
+      res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // Admin client request management routes
+  app.patch('/api/admin/client-request/:id', isAuthenticatedUnified, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims?.sub || req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const requestId = parseInt(req.params.id);
+      const request = await storage.updateClientRequest(requestId, req.body);
+      
+      if (!request) {
+        return res.status(404).json({ message: "Request not found" });
+      }
+      
+      res.json(request);
+    } catch (error) {
+      console.error("Error updating client request:", error);
+      res.status(500).json({ message: "Failed to update request" });
     }
   });
 
