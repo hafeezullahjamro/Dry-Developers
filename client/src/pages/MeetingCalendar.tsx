@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Meeting, Project } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,11 +32,30 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+type MeetingFormState = {
+  title: string;
+  description: string;
+  startTime: string;
+  endTime: string;
+  meetingUrl: string;
+  location: string;
+  type: string;
+  projectId: string;
+  attendees: string;
+};
+
+const toDateValue = (value: string | Date | null | undefined) => {
+  if (!value) return null;
+  return value instanceof Date ? value : new Date(value);
+};
+
+const getMeetingTypeValue = (type?: string | null) => (type ? type : "meeting");
+
 export default function MeetingCalendar() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [typeFilter, setTypeFilter] = useState("all");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [newMeeting, setNewMeeting] = useState({
+  const [newMeeting, setNewMeeting] = useState<MeetingFormState>({
     title: "",
     description: "",
     startTime: "",
@@ -50,27 +70,23 @@ export default function MeetingCalendar() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: meetings = [], isLoading } = useQuery({
+  const { data: meetings = [], isLoading } = useQuery<Meeting[]>({
     queryKey: ["/api/meetings"],
   });
 
-  const { data: projects = [] } = useQuery({
+  const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/admin/projects"],
   });
 
-  const { data: developers = [] } = useQuery({
-    queryKey: ["/api/admin/developers"],
-  });
-
   const createMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: MeetingFormState) => {
       return apiRequest("/api/meetings", {
         method: "POST",
-        body: JSON.stringify({
+        data: {
           ...data,
           projectId: data.projectId ? parseInt(data.projectId) : null,
           attendees: data.attendees.split(",").map((email: string) => email.trim()).filter(Boolean),
-        }),
+        },
       });
     },
     onSuccess: () => {
@@ -115,24 +131,28 @@ export default function MeetingCalendar() {
     }
   };
 
-  const filteredMeetings = meetings.filter((meeting: any) => {
-    const meetingDate = new Date(meeting.startTime).toISOString().split('T')[0];
-    const matchesDate = selectedDate === "" || meetingDate === selectedDate;
-    const matchesType = typeFilter === "all" || meeting.type === typeFilter;
+  const filteredMeetings = meetings.filter((meeting) => {
+    const meetingStart = toDateValue(meeting.startTime);
+    if (!meetingStart) return false;
+    const meetingDate = meetingStart.toISOString().split("T")[0];
+    const matchesDate = !selectedDate || meetingDate === selectedDate;
+    const matchesType = typeFilter === "all" || getMeetingTypeValue(meeting.type) === typeFilter;
     return matchesDate && matchesType;
   });
 
-  const todaysMeetings = meetings.filter((meeting: any) => {
-    const meetingDate = new Date(meeting.startTime).toISOString().split('T')[0];
-    const today = new Date().toISOString().split('T')[0];
-    return meetingDate === today;
+  const todaysMeetings = meetings.filter((meeting) => {
+    const meetingStart = toDateValue(meeting.startTime);
+    if (!meetingStart) return false;
+    const today = new Date().toISOString().split("T")[0];
+    return meetingStart.toISOString().split("T")[0] === today;
   });
 
-  const upcomingMeetings = meetings.filter((meeting: any) => {
-    const meetingTime = new Date(meeting.startTime);
-    const now = new Date();
-    return meetingTime > now;
-  }).slice(0, 5);
+  const upcomingMeetings = meetings
+    .filter((meeting) => {
+      const meetingStart = toDateValue(meeting.startTime);
+      return meetingStart ? meetingStart > new Date() : false;
+    })
+    .slice(0, 5);
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6">
@@ -216,7 +236,7 @@ export default function MeetingCalendar() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="">No project</SelectItem>
-                      {projects.map((project: any) => (
+                      {projects.map((project) => (
                         <SelectItem key={project.id} value={project.id.toString()}>
                           {project.title}
                         </SelectItem>
@@ -358,16 +378,20 @@ export default function MeetingCalendar() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {filteredMeetings.map((meeting: any) => (
+                    {filteredMeetings.map((meeting) => {
+                      const meetingType = getMeetingTypeValue(meeting.type);
+                      const startTime = toDateValue(meeting.startTime);
+                      const endTime = toDateValue(meeting.endTime);
+                      return (
                       <div key={meeting.id} className="p-4 border rounded-lg hover:shadow-md transition-shadow">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-2">
                               <h3 className="font-semibold">{meeting.title}</h3>
-                              <Badge className={getMeetingTypeColor(meeting.type)}>
+                              <Badge className={getMeetingTypeColor(meetingType)}>
                                 <span className="flex items-center gap-1">
-                                  {getMeetingTypeIcon(meeting.type)}
-                                  {meeting.type}
+                                  {getMeetingTypeIcon(meetingType)}
+                                  {meetingType}
                                 </span>
                               </Badge>
                             </div>
@@ -375,7 +399,7 @@ export default function MeetingCalendar() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-muted-foreground mb-2">
                               <div className="flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
-                                {new Date(meeting.startTime).toLocaleTimeString()} - {new Date(meeting.endTime).toLocaleTimeString()}
+                                {startTime?.toLocaleTimeString() ?? "N/A"} - {endTime?.toLocaleTimeString() ?? "N/A"}
                               </div>
                               
                               {meeting.location && (
@@ -412,7 +436,7 @@ export default function MeetingCalendar() {
                           </div>
                         </div>
                       </div>
-                    ))}
+                    )})}
                   </div>
                 )}
               </CardContent>
@@ -433,16 +457,19 @@ export default function MeetingCalendar() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {upcomingMeetings.map((meeting: any) => (
+                    {upcomingMeetings.map((meeting) => {
+                      const meetingType = getMeetingTypeValue(meeting.type);
+                      const startTime = toDateValue(meeting.startTime);
+                      return (
                       <div key={meeting.id} className="p-3 border rounded-lg">
                         <div className="flex items-center gap-2 mb-1">
-                          <Badge variant="outline" className={getMeetingTypeColor(meeting.type)}>
-                            {getMeetingTypeIcon(meeting.type)}
+                          <Badge variant="outline" className={getMeetingTypeColor(meetingType)}>
+                            {getMeetingTypeIcon(meetingType)}
                           </Badge>
                           <span className="font-medium text-sm">{meeting.title}</span>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {new Date(meeting.startTime).toLocaleDateString()} at {new Date(meeting.startTime).toLocaleTimeString()}
+                          {startTime?.toLocaleDateString() ?? ""} at {startTime?.toLocaleTimeString() ?? ""}
                         </p>
                         {meeting.meetingUrl && (
                           <Button variant="ghost" size="sm" className="mt-2 h-6 px-2 text-xs">
@@ -451,7 +478,7 @@ export default function MeetingCalendar() {
                           </Button>
                         )}
                       </div>
-                    ))}
+                    )})}
                   </div>
                 )}
               </CardContent>

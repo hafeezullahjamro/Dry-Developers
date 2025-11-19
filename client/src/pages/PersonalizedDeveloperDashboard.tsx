@@ -80,7 +80,7 @@ export default function PersonalizedDeveloperDashboard() {
     mutationFn: async ({ id, data }: { id: number; data: Partial<Task> }) => {
       return apiRequest(`/api/developer/task/${id}`, {
         method: "PATCH",
-        body: JSON.stringify(data),
+        data,
       });
     },
     onSuccess: () => {
@@ -156,16 +156,16 @@ export default function PersonalizedDeveloperDashboard() {
         <div className="container mx-auto p-6 space-y-6">
           {/* Welcome Header */}
           <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <h1 className="text-3xl font-bold">
-                Welcome back, {user?.firstName}! 👋
-              </h1>
+              <div className="space-y-1">
+                <h1 className="text-3xl font-bold">
+                  Welcome back, {user?.firstName ?? "Developer"}!
+                </h1>
               <p className="text-muted-foreground">
                 Here's what's happening with your projects today
               </p>
             </div>
             <Avatar className="h-12 w-12">
-              <AvatarImage src={user?.profileImageUrl} />
+              <AvatarImage src={user?.profileImageUrl ?? undefined} />
               <AvatarFallback>
                 {user?.firstName?.[0]}{user?.lastName?.[0]}
               </AvatarFallback>

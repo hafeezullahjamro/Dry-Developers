@@ -12,6 +12,7 @@ import {
   insertNotificationSchema,
   insertRatingSchema,
 } from "@shared/schema";
+import type { NewsArticle } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 
@@ -526,10 +527,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Admin access required" });
       }
 
+      const summary = typeof req.body.summary === "string" && req.body.summary.trim().length > 0
+        ? req.body.summary.trim()
+        : null;
+      const imageUrl = typeof req.body.imageUrl === "string" && req.body.imageUrl.trim().length > 0
+        ? req.body.imageUrl.trim()
+        : null;
+      const isPublished = Boolean(req.body.isPublished);
+
       const validatedData = insertNewsArticleSchema.parse({
         ...req.body,
+        summary,
+        imageUrl,
+        isPublished,
         authorId: req.user.claims?.sub || req.user.id,
-        publishedAt: req.body.status === 'published' ? new Date() : null,
+        publishedAt: isPublished ? new Date() : null,
       });
       
       const article = await storage.createNewsArticle(validatedData);
@@ -552,7 +564,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const articleId = parseInt(req.params.id);
-      const article = await storage.updateNewsArticle(articleId, req.body);
+      const summary = typeof req.body.summary === "string" && req.body.summary.trim().length > 0
+        ? req.body.summary.trim()
+        : req.body.summary === "" ? null : undefined;
+      const imageUrl = typeof req.body.imageUrl === "string" && req.body.imageUrl.trim().length > 0
+        ? req.body.imageUrl.trim()
+        : req.body.imageUrl === "" ? null : undefined;
+      const updatePayload: Partial<NewsArticle> = {
+        ...req.body,
+        summary,
+        imageUrl,
+      };
+      if (typeof req.body.isPublished === "boolean") {
+        updatePayload.isPublished = req.body.isPublished;
+        updatePayload.publishedAt = req.body.isPublished ? new Date() : null;
+      }
+
+      const article = await storage.updateNewsArticle(articleId, updatePayload);
       
       if (!article) {
         return res.status(404).json({ message: "Article not found" });

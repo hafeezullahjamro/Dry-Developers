@@ -1,5 +1,15 @@
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { AdminDashboardStats } from "@shared/types";
+import type {
+  ClientRequest,
+  Invoice,
+  KnowledgeBase,
+  Meeting,
+  Project,
+  Task,
+  TimeEntry,
+} from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,13 +39,25 @@ import {
   BookOpen
 } from "lucide-react";
 import AdminSidebar from "@/components/AdminSidebar";
+import type { AdminDevelopersResponse } from "@/types/api";
+
+type NewTaskPayload = {
+  title: string;
+  description: string;
+  assignedTo: string;
+  dueDate: string;
+  payment: string;
+  priority: "low" | "medium" | "high";
+};
+
+type CreateTaskPayload = Omit<NewTaskPayload, "payment"> & { payment: number };
 
 export default function AdminDashboard() {
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [newTaskData, setNewTaskData] = useState({
+  const [newTaskData, setNewTaskData] = useState<NewTaskPayload>({
     title: "",
     description: "",
     assignedTo: "",
@@ -46,54 +68,57 @@ export default function AdminDashboard() {
 
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
 
-  const { data: stats } = useQuery({
+  const { data: stats } = useQuery<AdminDashboardStats>({
     queryKey: ["/api/admin/stats"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: developers } = useQuery({
+  const { data: developers } = useQuery<AdminDevelopersResponse>({
     queryKey: ["/api/admin/developers"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: tasks } = useQuery({
+  const { data: tasks = [] } = useQuery<Task[]>({
     queryKey: ["/api/admin/tasks"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: clientRequests } = useQuery({
+  const { data: clientRequests = [] } = useQuery<ClientRequest[]>({
     queryKey: ["/api/admin/client-requests"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: projects } = useQuery({
+  const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/admin/projects"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: timeEntries = [] } = useQuery({
+  const { data: timeEntries = [] } = useQuery<TimeEntry[]>({
     queryKey: ["/api/time-entries"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: invoices = [] } = useQuery({
+  const { data: invoices = [] } = useQuery<Invoice[]>({
     queryKey: ["/api/invoices"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: meetings = [] } = useQuery({
+  const { data: meetings = [] } = useQuery<Meeting[]>({
     queryKey: ["/api/meetings"],
     enabled: !!user && user.role === "admin",
   });
 
-  const { data: knowledgeArticles = [] } = useQuery({
+  const { data: knowledgeArticles = [] } = useQuery<KnowledgeBase[]>({
     queryKey: ["/api/knowledge-base"],
     enabled: !!user && user.role === "admin",
   });
 
   const updateDeveloperStatusMutation = useMutation({
     mutationFn: async ({ developerId, status }: { developerId: string; status: string }) => {
-      return await apiRequest(`/api/admin/developer/${developerId}/status`, "PATCH", { status });
+      return await apiRequest(`/api/admin/developer/${developerId}/status`, {
+        method: "PATCH",
+        data: { status },
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/developers"] });
@@ -124,8 +149,11 @@ export default function AdminDashboard() {
   });
 
   const createTaskMutation = useMutation({
-    mutationFn: async (taskData: any) => {
-      return await apiRequest("/api/admin/task", "POST", taskData);
+    mutationFn: async (taskData: CreateTaskPayload) => {
+      return await apiRequest("/api/admin/task", {
+        method: "POST",
+        data: taskData,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/tasks"] });
@@ -192,11 +220,35 @@ export default function AdminDashboard() {
     return null;
   }
 
-  const approvedDevelopers = developers?.approved || [];
-  const pendingDevelopers = developers?.pending || [];
-  const allTasks = tasks || [];
-  const allClientRequests = clientRequests || [];
-  const allProjects = projects || [];
+  const approvedDevelopers = developers?.approved ?? [];
+  const pendingDevelopers = developers?.pending ?? [];
+  const allTasks = tasks;
+  const allClientRequests = clientRequests;
+  const allProjects = projects;
+  const totalTrackedHours = timeEntries.reduce(
+    (acc, entry) => acc + ((entry.duration ?? 0) / 60),
+    0,
+  );
+  const totalTrackedRevenue = timeEntries.reduce(
+    (acc, entry) => acc + Number(entry.totalAmount ?? 0),
+    0,
+  );
+  const totalInvoiceAmount = invoices.reduce(
+    (acc, invoice) => acc + Number(invoice.totalAmount ?? 0),
+    0,
+  );
+  const pendingInvoiceCount = invoices.filter((invoice) => invoice.status === "sent").length;
+  const publicArticlesCount = knowledgeArticles.filter((article) => article.isPublic).length;
+  const totalArticleViews = knowledgeArticles.reduce(
+    (acc, article) => acc + (article.views ?? 0),
+    0,
+  );
+  const meetingsThisWeek = meetings.filter(
+    (meeting) => new Date(meeting.startTime) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+  ).length;
+  const upcomingMeetings = meetings.filter(
+    (meeting) => new Date(meeting.startTime) > new Date(),
+  ).length;
 
   const handleCreateTask = () => {
     if (!newTaskData.title || !newTaskData.description || !newTaskData.assignedTo) {
@@ -208,11 +260,11 @@ export default function AdminDashboard() {
       return;
     }
 
-    createTaskMutation.mutate({
+    const payload: CreateTaskPayload = {
       ...newTaskData,
       payment: parseFloat(newTaskData.payment) || 0,
-      dueDate: newTaskData.dueDate ? new Date(newTaskData.dueDate) : null,
-    });
+    };
+    createTaskMutation.mutate(payload);
   };
 
   return (
@@ -332,7 +384,7 @@ export default function AdminDashboard() {
                       <SelectValue placeholder="Assign to developer" />
                     </SelectTrigger>
                     <SelectContent>
-                      {approvedDevelopers.map((dev: any) => (
+                      {approvedDevelopers.map((dev) => (
                         <SelectItem key={dev.id} value={dev.id}>
                           {dev.firstName} {dev.lastName}
                         </SelectItem>
@@ -352,7 +404,9 @@ export default function AdminDashboard() {
                   />
                   <Select 
                     value={newTaskData.priority} 
-                    onValueChange={(value) => setNewTaskData({ ...newTaskData, priority: value })}
+                    onValueChange={(value: NewTaskPayload["priority"]) =>
+                      setNewTaskData({ ...newTaskData, priority: value })
+                    }
                   >
                     <SelectTrigger>
                       <SelectValue />
@@ -427,7 +481,7 @@ export default function AdminDashboard() {
                           Pending Approval
                         </h4>
                         <div className="space-y-4">
-                          {pendingDevelopers.map((dev: any) => (
+                          {pendingDevelopers.map((dev) => (
                             <Card key={dev.id}>
                               <CardContent className="p-4">
                                 <div className="flex items-center justify-between">
@@ -483,7 +537,7 @@ export default function AdminDashboard() {
                         Approved Developers ({approvedDevelopers.length})
                       </h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {approvedDevelopers.map((dev: any) => (
+                        {approvedDevelopers.map((dev) => (
                           <Card key={dev.id}>
                             <CardContent className="p-4">
                               <div className="flex items-center space-x-3">
@@ -516,7 +570,7 @@ export default function AdminDashboard() {
                     </div>
                     
                     <div className="space-y-4">
-                      {allTasks.map((task: any) => (
+                      {allTasks.map((task) => (
                         <Card key={task.id}>
                           <CardContent className="p-4">
                             <div className="flex items-center justify-between">
@@ -558,7 +612,7 @@ export default function AdminDashboard() {
                     </div>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {allProjects.map((project: any) => (
+                      {allProjects.map((project) => (
                         <Card key={project.id}>
                           <CardContent className="p-4">
                             <div className="flex items-start space-x-3">
@@ -597,7 +651,7 @@ export default function AdminDashboard() {
                     </div>
                     
                     <div className="space-y-4">
-                      {allClientRequests.map((request: any) => (
+                      {allClientRequests.map((request) => (
                         <Card key={request.id}>
                           <CardContent className="p-4">
                             <div className="flex items-center justify-between">
@@ -607,16 +661,18 @@ export default function AdminDashboard() {
                                 <p className="text-sm mt-1">{request.message}</p>
                                 <div className="flex items-center space-x-2 mt-2">
                                   <Badge variant="outline">
-                                    {request.projectType}
+                                    {request.projectType || "General"}
                                   </Badge>
                                   <span className="text-xs text-muted-foreground">
-                                    Budget: ${request.budget}
+                                    Budget: ${request.budget ?? "N/A"}
                                   </span>
                                 </div>
                               </div>
                               <div className="text-right">
                                 <span className="text-xs text-muted-foreground">
-                                  {format(new Date(request.createdAt), "MMM dd, yyyy")}
+                                  {request.createdAt
+                                    ? format(new Date(request.createdAt), "MMM dd, yyyy")
+                                    : "Date unavailable"}
                                 </span>
                               </div>
                             </div>
@@ -647,10 +703,10 @@ export default function AdminDashboard() {
                               Total Entries: {timeEntries.length}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Total Hours: {timeEntries.reduce((acc: number, entry: any) => acc + (entry.totalHours || 0), 0)}
+                              Total Hours: {totalTrackedHours.toFixed(1)}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Total Revenue: ${timeEntries.reduce((acc: number, entry: any) => acc + (entry.totalAmount || 0), 0)}
+                              Total Revenue: ${totalTrackedRevenue.toFixed(2)}
                             </p>
                           </div>
                         </CardContent>
@@ -670,10 +726,10 @@ export default function AdminDashboard() {
                               Total Invoices: {invoices.length}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Total Amount: ${invoices.reduce((acc: number, inv: any) => acc + (inv.totalAmount || 0), 0)}
+                              Total Amount: ${totalInvoiceAmount.toFixed(2)}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Pending: {invoices.filter((inv: any) => inv.status === "sent").length}
+                              Pending: {pendingInvoiceCount}
                             </p>
                           </div>
                         </CardContent>
@@ -693,10 +749,10 @@ export default function AdminDashboard() {
                               Total Articles: {knowledgeArticles.length}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Public Articles: {knowledgeArticles.filter((art: any) => art.isPublic).length}
+                              Public Articles: {publicArticlesCount}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Total Views: {knowledgeArticles.reduce((acc: number, art: any) => acc + (art.views || 0), 0)}
+                              Total Views: {totalArticleViews}
                             </p>
                           </div>
                         </CardContent>
@@ -716,10 +772,10 @@ export default function AdminDashboard() {
                               Total Meetings: {meetings.length}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              This Week: {meetings.filter((m: any) => new Date(m.startTime) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length}
+                              This Week: {meetingsThisWeek}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              Upcoming: {meetings.filter((m: any) => new Date(m.startTime) > new Date()).length}
+                              Upcoming: {upcomingMeetings}
                             </p>
                           </div>
                         </CardContent>

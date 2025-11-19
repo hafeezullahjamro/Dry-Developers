@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Project } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,30 @@ import { format } from "date-fns";
 import { FolderOpen, Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminSidebar from "@/components/AdminSidebar";
 
+type AdminProject = {
+  id: number;
+  title: string;
+  description?: string | null;
+  clientName?: string | null;
+  status?: string | null;
+  budget?: number | string | null;
+  deadline?: string | null;
+  createdAt?: string | null;
+};
+
+type ProjectFormState = {
+  title: string;
+  description: string;
+  clientName: string;
+  status: string;
+  budget: string;
+  deadline: string;
+};
+
+type CreateProjectPayload = Omit<ProjectFormState, "budget"> & {
+  budget: number;
+};
+
 export default function AdminProjects() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -22,7 +47,7 @@ export default function AdminProjects() {
   
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [newProject, setNewProject] = useState({
+  const [newProject, setNewProject] = useState<ProjectFormState>({
     title: "",
     description: "",
     clientName: "",
@@ -31,14 +56,17 @@ export default function AdminProjects() {
     deadline: "",
   });
 
-  const { data: projects = [], isLoading } = useQuery({
+  const { data: projects = [], isLoading } = useQuery<AdminProject[]>({
     queryKey: ["/api/admin/projects"],
     enabled: !!user && user.role === "admin",
   });
 
   const createProjectMutation = useMutation({
-    mutationFn: async (projectData: any) => {
-      return await apiRequest("/api/admin/project", "POST", projectData);
+    mutationFn: async (projectData: CreateProjectPayload) => {
+      return await apiRequest("/api/admin/project", {
+        method: "POST",
+        data: projectData,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/projects"] });
@@ -77,8 +105,11 @@ export default function AdminProjects() {
   });
 
   const updateProjectMutation = useMutation({
-    mutationFn: async ({ projectId, data }: { projectId: number; data: any }) => {
-      return await apiRequest(`/api/admin/project/${projectId}`, "PATCH", data);
+    mutationFn: async ({ projectId, data }: { projectId: number; data: Partial<Project> }) => {
+      return await apiRequest(`/api/admin/project/${projectId}`, {
+        method: "PATCH",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/projects"] });
@@ -121,11 +152,14 @@ export default function AdminProjects() {
     );
   }
 
-  const filteredProjects = projects.filter((project: any) =>
-    project.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    project.clientName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    project.description.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProjects = projects.filter((project) => {
+    const term = searchTerm.toLowerCase();
+    return (
+      project.title.toLowerCase().includes(term) ||
+      (project.clientName ?? "").toLowerCase().includes(term) ||
+      (project.description ?? "").toLowerCase().includes(term)
+    );
+  });
 
   const handleCreateProject = () => {
     if (!newProject.title || !newProject.description) {
@@ -140,7 +174,6 @@ export default function AdminProjects() {
     createProjectMutation.mutate({
       ...newProject,
       budget: parseFloat(newProject.budget) || 0,
-      deadline: newProject.deadline ? new Date(newProject.deadline) : null,
     });
   };
 
@@ -266,7 +299,7 @@ export default function AdminProjects() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-blue-600">
-                    {projects.filter((p: any) => p.status === "in_progress").length}
+                    {projects.filter((project) => project.status === "in_progress").length}
                   </p>
                   <p className="text-sm text-muted-foreground">In Progress</p>
                 </div>
@@ -276,7 +309,7 @@ export default function AdminProjects() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-green-600">
-                    {projects.filter((p: any) => p.status === "completed").length}
+                    {projects.filter((project) => project.status === "completed").length}
                   </p>
                   <p className="text-sm text-muted-foreground">Completed</p>
                 </div>
@@ -286,7 +319,7 @@ export default function AdminProjects() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-yellow-600">
-                    {projects.filter((p: any) => p.status === "planning").length}
+                    {projects.filter((project) => project.status === "planning").length}
                   </p>
                   <p className="text-sm text-muted-foreground">Planning</p>
                 </div>
@@ -296,7 +329,10 @@ export default function AdminProjects() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-primary">
-                    ${projects.reduce((acc: number, p: any) => acc + (p.budget || 0), 0).toLocaleString()}
+                    $
+                    {projects
+                      .reduce((acc, project) => acc + Number(project.budget ?? 0), 0)
+                      .toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">Total Budget</p>
                 </div>
@@ -306,7 +342,15 @@ export default function AdminProjects() {
 
           {/* Projects Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProjects.map((project: any) => (
+            {filteredProjects.map((project) => {
+              const status = project.status ?? "planning";
+              const deadlineLabel = project.deadline
+                ? format(new Date(project.deadline), "MMM dd, yyyy")
+                : null;
+              const createdLabel = project.createdAt
+                ? format(new Date(project.createdAt), "MMM dd, yyyy")
+                : "Unknown";
+              return (
               <Card key={project.id} className="relative">
                 <CardHeader className="pb-4">
                   <div className="flex items-start justify-between">
@@ -318,8 +362,8 @@ export default function AdminProjects() {
                         )}
                       </CardDescription>
                     </div>
-                    <Badge className={getStatusColor(project.status)}>
-                      {project.status.replace("_", " ")}
+                    <Badge className={getStatusColor(status)}>
+                      {status.replace("_", " ")}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -332,22 +376,20 @@ export default function AdminProjects() {
                     {project.budget && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Budget:</span>
-                        <span className="font-medium">${project.budget.toLocaleString()}</span>
+                        <span className="font-medium">
+                          ${Number(project.budget ?? 0).toLocaleString()}
+                        </span>
                       </div>
                     )}
-                    {project.deadline && (
+                    {deadlineLabel && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Deadline:</span>
-                        <span className="font-medium">
-                          {format(new Date(project.deadline), "MMM dd, yyyy")}
-                        </span>
+                        <span className="font-medium">{deadlineLabel}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Created:</span>
-                      <span className="font-medium">
-                        {format(new Date(project.createdAt), "MMM dd, yyyy")}
-                      </span>
+                      <span className="font-medium">{createdLabel}</span>
                     </div>
                   </div>
 
@@ -367,7 +409,8 @@ export default function AdminProjects() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
 
           {filteredProjects.length === 0 && (

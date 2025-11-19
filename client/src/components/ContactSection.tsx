@@ -19,7 +19,10 @@ export default function ContactSection() {
 
   const submitRequestMutation = useMutation({
     mutationFn: async (data: FormData) => {
-      await apiRequest("/api/public/client-request", "POST", data, true); // true for form data
+      await apiRequest("/api/public/client-request", {
+        method: "POST",
+        data,
+      });
     },
     onSuccess: () => {
       toast({

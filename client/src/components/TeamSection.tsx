@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import type { User } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 export default function TeamSection() {
-  const { data: developers, isLoading } = useQuery({
+  const { data: developers, isLoading } = useQuery<User[]>({
     queryKey: ["/api/public/developers"],
   });
 
-  const teamMembers = developers || [];
+  const teamMembers = developers ?? [];
 
   return (
     <section id="team" className="py-20 bg-dark-light">
@@ -32,22 +33,26 @@ export default function TeamSection() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-            {teamMembers.map((member: any) => (
+            {teamMembers.map((member) => {
+              const skills = member.skills ?? [];
+              const rating = member.rating ? Number(member.rating) : null;
+              const fullName = [member.firstName, member.lastName].filter(Boolean).join(" ") || "DRY Developer";
+              return (
               <Card key={member.id} className="bg-dark border-gray-700 hover:bg-gray-800 transition-colors group">
                 <CardContent className="p-6 text-center">
                   <img 
                     src={member.profileImageUrl || "https://via.placeholder.com/96x96?text=Dev"} 
-                    alt={`${member.firstName} ${member.lastName}`}
+                    alt={fullName}
                     className="w-24 h-24 rounded-full mx-auto mb-4 object-cover group-hover:scale-110 transition-transform"
                   />
                   <h3 className="text-lg font-semibold mb-2">
-                    {member.firstName} {member.lastName}
+                    {fullName}
                   </h3>
                   <p className="text-primary text-sm mb-3">{member.position || "Developer"}</p>
                   
-                  {member.skills && member.skills.length > 0 && (
+                  {skills.length > 0 && (
                     <div className="flex flex-wrap gap-2 justify-center mb-4">
-                      {member.skills.slice(0, 3).map((skill: string, index: number) => (
+                      {skills.slice(0, 3).map((skill, index) => (
                         <Badge key={index} variant="secondary" className="text-xs">
                           {skill}
                         </Badge>
@@ -55,10 +60,10 @@ export default function TeamSection() {
                     </div>
                   )}
 
-                  {member.rating && (
+                  {rating !== null && (
                     <div className="text-yellow-500 text-sm mb-4">
                       <i className="fas fa-star mr-1"></i>
-                      {parseFloat(member.rating).toFixed(1)}
+                      {rating.toFixed(1)}
                     </div>
                   )}
                   
@@ -86,7 +91,8 @@ export default function TeamSection() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            );
+            })}
           </div>
         )}
       </div>

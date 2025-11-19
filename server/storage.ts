@@ -1,4 +1,4 @@
-import {
+﻿import {
   users,
   projects,
   tasks,
@@ -40,7 +40,8 @@ import {
   type InsertTestimonial,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, gte, sum, sql } from "drizzle-orm";
+import { eq, desc, and, or, sql } from "drizzle-orm";
+import type { AdminDashboardStats } from "@shared/types";
 
 export interface IStorage {
   // User operations (mandatory for Replit Auth)
@@ -94,7 +95,7 @@ export interface IStorage {
   updateDeveloperRating(developerId: string): Promise<void>;
 
   // Dashboard stats
-  getDashboardStats(): Promise<any>;
+  getDashboardStats(): Promise<AdminDashboardStats>;
 
   // Time tracking
   createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
@@ -355,7 +356,7 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(newsArticles)
       .where(eq(newsArticles.isPublished, true))
-      .orderBy(desc(newsArticles.createdAt));
+      .orderBy(desc(sql`COALESCE(${newsArticles.publishedAt}, ${newsArticles.createdAt})`));
   }
 
   async getAllNews(): Promise<NewsArticle[]> {
@@ -402,7 +403,9 @@ export class DatabaseStorage implements IStorage {
   // Ratings
   async createRating(rating: InsertRating): Promise<Rating> {
     const [newRating] = await db.insert(ratings).values(rating).returning();
-    await this.updateDeveloperRating(rating.developerId!);
+    if (rating.developerId) {
+      await this.updateDeveloperRating(rating.developerId);
+    }
     return newRating;
   }
 
@@ -415,14 +418,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateDeveloperRating(developerId: string): Promise<void> {
-    const ratings = await this.getRatingsByDeveloper(developerId);
-    if (ratings.length > 0) {
-      const avgRating = ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length;
-      await db
-        .update(users)
-        .set({ rating: avgRating.toFixed(1) })
-        .where(eq(users.id, developerId));
-    }
+    const [result] = await db
+      .select({
+        avgRating: sql<number>`COALESCE(AVG(${ratings.rating}), 0)`,
+      })
+      .from(ratings)
+      .where(eq(ratings.developerId, developerId));
+
+    await db
+      .update(users)
+      .set({
+        rating: Number(result?.avgRating ?? 0).toFixed(1),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, developerId));
   }
 
   // Time tracking
@@ -658,186 +667,40 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Dashboard stats
-  async getDashboardStats(): Promise<any> {
-    const totalProjects = await db.$count(projects);
-    const activeProjects = await db.$count(projects, eq(projects.status, "in_progress"));
-    const totalDevelopers = await db.$count(users, eq(users.role, "developer"));
-    const pendingRequests = await db.$count(clientRequests, eq(clientRequests.status, "pending"));
-    
-    const recentTasks = await db
-      .select()
-      .from(tasks)
-      .orderBy(desc(tasks.createdAt))
-      .limit(5);
-
-    const monthlyEarnings = await db
-      .select({
-        total: sum(timeEntries.totalAmount)
-      })
-      .from(timeEntries)
-      .where(
-        and(
-          eq(timeEntries.isApproved, true),
-          gte(timeEntries.createdAt, new Date(new Date().setMonth(new Date().getMonth() - 1)))
-        )
-      );
-
-    return {
-      totalProjects,
-      activeProjects,
-      totalDevelopers,
-      pendingRequests,
-      recentTasks,
-      monthlyEarnings: monthlyEarnings[0]?.total || 0,
-    };
-  }
-
-  // Client requests
-  async createClientRequest(request: InsertClientRequest): Promise<ClientRequest> {
-    const [newRequest] = await db.insert(clientRequests).values(request).returning();
-    return newRequest;
-  }
-
-  async getClientRequests(): Promise<ClientRequest[]> {
-    return await db.select().from(clientRequests).orderBy(desc(clientRequests.createdAt));
-  }
-
-  async updateClientRequest(id: number, data: Partial<ClientRequest>): Promise<ClientRequest | undefined> {
-    const [request] = await db
-      .update(clientRequests)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(clientRequests.id, id))
-      .returning();
-    return request;
-  }
-
-  // News articles
-  async createNewsArticle(article: InsertNewsArticle): Promise<NewsArticle> {
-    const [newArticle] = await db.insert(newsArticles).values(article).returning();
-    return newArticle;
-  }
-
-  async getPublishedNews(): Promise<NewsArticle[]> {
-    return await db
-      .select()
-      .from(newsArticles)
-      .where(eq(newsArticles.isPublished, true))
-      .orderBy(desc(newsArticles.publishedAt));
-  }
-
-  async getAllNews(): Promise<NewsArticle[]> {
-    return await db.select().from(newsArticles).orderBy(desc(newsArticles.createdAt));
-  }
-
-  async updateNewsArticle(id: number, data: Partial<NewsArticle>): Promise<NewsArticle | undefined> {
-    const [article] = await db
-      .update(newsArticles)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(newsArticles.id, id))
-      .returning();
-    return article;
-  }
-
-  async deleteNewsArticle(id: number): Promise<void> {
-    await db.delete(newsArticles).where(eq(newsArticles.id, id));
-  }
-
-  // Notifications
-  async createNotification(notification: InsertNotification): Promise<Notification> {
-    const [newNotification] = await db.insert(notifications).values(notification).returning();
-    return newNotification;
-  }
-
-  async getUserNotifications(userId: string): Promise<Notification[]> {
-    return await db
-      .select()
-      .from(notifications)
-      .where(eq(notifications.userId, userId))
-      .orderBy(desc(notifications.createdAt));
-  }
-
-  async markNotificationAsRead(id: number): Promise<void> {
-    await db
-      .update(notifications)
-      .set({ isRead: true })
-      .where(eq(notifications.id, id));
-  }
-
-  // Ratings
-  async createRating(rating: InsertRating): Promise<Rating> {
-    const [newRating] = await db.insert(ratings).values(rating).returning();
-    
-    // Update developer's average rating
-    if (rating.developerId) {
-      await this.updateDeveloperRating(rating.developerId);
-    }
-    
-    return newRating;
-  }
-
-  async getRatingsByDeveloper(developerId: string): Promise<Rating[]> {
-    return await db
-      .select()
-      .from(ratings)
-      .where(eq(ratings.developerId, developerId))
-      .orderBy(desc(ratings.createdAt));
-  }
-
-  async updateDeveloperRating(developerId: string): Promise<void> {
-    const result = await db
-      .select({
-        avgRating: sql`AVG(${ratings.rating})`.as('avgRating'),
-      })
-      .from(ratings)
-      .where(eq(ratings.developerId, developerId));
-
-    const avgRating = result[0]?.avgRating || 0;
-    
-    await db
-      .update(users)
-      .set({ 
-        rating: avgRating.toString(),
-        updatedAt: new Date() 
-      })
-      .where(eq(users.id, developerId));
-  }
-
-  // Dashboard stats
-  async getDashboardStats(): Promise<any> {
-    const totalProjects = await db
-      .select({ count: sql`count(*)`.as('count') })
-      .from(projects);
-
-    const activeDevelopers = await db
-      .select({ count: sql`count(*)`.as('count') })
+  async getDashboardStats(): Promise<AdminDashboardStats> {
+    const [projectCount] = await db.select({ value: sql<number>`COUNT(*)` }).from(projects);
+    const [activeDeveloperCount] = await db
+      .select({ value: sql<number>`COUNT(*)` })
       .from(users)
       .where(and(eq(users.status, "approved"), eq(users.isActive, true)));
 
-    const pendingTasks = await db
-      .select({ count: sql`count(*)`.as('count') })
+    const [pendingTasksCount] = await db
+      .select({ value: sql<number>`COUNT(*)` })
       .from(tasks)
       .where(eq(tasks.status, "pending"));
 
-    const clientRequestsCount = await db
-      .select({ count: sql`count(*)`.as('count') })
+    const [pendingClientRequestsCount] = await db
+      .select({ value: sql<number>`COUNT(*)` })
       .from(clientRequests)
       .where(eq(clientRequests.status, "pending"));
 
-    const totalRevenue = await db
-      .select({ 
-        total: sql`SUM(${tasks.payment})`.as('total') 
+    const [totalRevenueResult] = await db
+      .select({
+        value: sql<number>`COALESCE(SUM(${tasks.payment}), 0)`,
       })
       .from(tasks)
       .where(eq(tasks.isPaid, true));
 
     return {
-      totalProjects: totalProjects[0]?.count || 0,
-      activeDevelopers: activeDevelopers[0]?.count || 0,
-      pendingTasks: pendingTasks[0]?.count || 0,
-      clientRequests: clientRequestsCount[0]?.count || 0,
-      totalRevenue: totalRevenue[0]?.total || 0,
+      totalProjects: Number(projectCount?.value ?? 0),
+      activeDevelopers: Number(activeDeveloperCount?.value ?? 0),
+      pendingTasks: Number(pendingTasksCount?.value ?? 0),
+      clientRequests: Number(pendingClientRequestsCount?.value ?? 0),
+      totalRevenue: Number(totalRevenueResult?.value ?? 0),
     };
   }
+
+  
 }
 
 export const storage = new DatabaseStorage();

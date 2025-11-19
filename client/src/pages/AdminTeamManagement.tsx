@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { User } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { Users, CheckCircle, XCircle, UserPlus, Search, Filter, Trash2 } from "lucide-react";
 import AdminSidebar from "@/components/AdminSidebar";
+import type { AdminDevelopersResponse } from "@/types/api";
 
 export default function AdminTeamManagement() {
   const { user } = useAuth();
@@ -20,14 +22,17 @@ export default function AdminTeamManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
 
-  const { data: developers, isLoading } = useQuery({
+  const { data: developers, isLoading } = useQuery<AdminDevelopersResponse>({
     queryKey: ["/api/admin/developers"],
     enabled: !!user && user.role === "admin",
   });
 
   const updateDeveloperStatusMutation = useMutation({
     mutationFn: async ({ developerId, status }: { developerId: string; status: string }) => {
-      return await apiRequest(`/api/admin/developer/${developerId}/status`, "PATCH", { status });
+      return await apiRequest(`/api/admin/developer/${developerId}/status`, {
+        method: "PATCH",
+        data: { status },
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/developers"] });
@@ -58,7 +63,9 @@ export default function AdminTeamManagement() {
 
   const deleteDeveloperMutation = useMutation({
     mutationFn: async (developerId: string) => {
-      return await apiRequest(`/api/admin/developer/${developerId}`, "DELETE");
+      return await apiRequest(`/api/admin/developer/${developerId}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/developers"] });
@@ -101,18 +108,17 @@ export default function AdminTeamManagement() {
     );
   }
 
-  const approvedDevelopers = developers?.approved || [];
-  const pendingDevelopers = developers?.pending || [];
+  const approvedDevelopers = developers?.approved ?? [];
+  const pendingDevelopers = developers?.pending ?? [];
 
-  const filteredApproved = approvedDevelopers.filter((dev: any) =>
-    (dev.firstName + " " + dev.lastName).toLowerCase().includes(searchTerm.toLowerCase()) ||
-    dev.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const matchesSearch = (dev: User) => {
+    const term = searchTerm.toLowerCase();
+    const fullName = `${dev.firstName ?? ""} ${dev.lastName ?? ""}`.trim().toLowerCase();
+    return fullName.includes(term) || dev.email?.toLowerCase().includes(term);
+  };
 
-  const filteredPending = pendingDevelopers.filter((dev: any) =>
-    (dev.firstName + " " + dev.lastName).toLowerCase().includes(searchTerm.toLowerCase()) ||
-    dev.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredApproved = approvedDevelopers.filter(matchesSearch);
+  const filteredPending = pendingDevelopers.filter(matchesSearch);
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -182,7 +188,7 @@ export default function AdminTeamManagement() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {filteredPending.map((dev: any) => (
+                      {filteredPending.map((dev) => (
                         <Card key={dev.id} className="p-4">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-4">
@@ -261,7 +267,7 @@ export default function AdminTeamManagement() {
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredApproved.map((dev: any) => (
+                    {filteredApproved.map((dev) => (
                       <Card key={dev.id} className="p-4">
                         <div className="flex items-center space-x-3">
                           <img 
@@ -331,7 +337,7 @@ export default function AdminTeamManagement() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-3">
-                        {filteredPending.map((dev: any) => (
+                        {filteredPending.map((dev) => (
                           <div key={dev.id} className="flex items-center justify-between p-3 border rounded-lg">
                             <div className="flex items-center space-x-3">
                               <img 
@@ -359,7 +365,7 @@ export default function AdminTeamManagement() {
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                      {filteredApproved.map((dev: any) => (
+                      {filteredApproved.map((dev) => (
                         <div key={dev.id} className="flex items-center space-x-3 p-3 border rounded-lg">
                           <img 
                             src={dev.profileImageUrl || "https://via.placeholder.com/32x32"} 

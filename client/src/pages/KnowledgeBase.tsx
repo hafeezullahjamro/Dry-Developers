@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { KnowledgeBase } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,17 +14,28 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import { Book, Plus, Search, Tag, Eye, Edit, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 
-interface KnowledgeArticle {
-  id: number;
+type KnowledgeArticle = KnowledgeBase;
+type EditableArticle = Omit<KnowledgeArticle, "tags" | "isPublic"> & {
+  tags: string[];
+  isPublic: boolean;
+};
+
+type ArticleFormState = {
   title: string;
   content: string;
   category: string;
-  tags: string[];
+  tags: string;
   isPublic: boolean;
-  authorId: string;
-  createdAt: string;
-  updatedAt: string;
-}
+};
+
+const normalizeTags = (tags: KnowledgeArticle["tags"]) =>
+  Array.isArray(tags) ? tags : [];
+
+const normalizeArticle = (article: KnowledgeArticle): EditableArticle => ({
+  ...article,
+  tags: normalizeTags(article.tags),
+  isPublic: Boolean(article.isPublic),
+});
 
 const categories = [
   "Development",
@@ -43,8 +55,8 @@ export default function KnowledgeBase() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [editingArticle, setEditingArticle] = useState<KnowledgeArticle | null>(null);
-  const [newArticle, setNewArticle] = useState({
+  const [editingArticle, setEditingArticle] = useState<EditableArticle | null>(null);
+  const [newArticle, setNewArticle] = useState<ArticleFormState>({
     title: "",
     content: "",
     category: "Development",
@@ -56,12 +68,16 @@ export default function KnowledgeBase() {
     queryKey: ["/api/knowledge-base"],
     enabled: !!user,
   });
+  const normalizedArticles = articles.map(normalizeArticle);
 
   const createArticleMutation = useMutation({
-    mutationFn: async (data: any) => {
-      return await apiRequest("/api/knowledge-base", "POST", {
-        ...data,
-        tags: data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean),
+    mutationFn: async (data: ArticleFormState) => {
+      return await apiRequest("/api/knowledge-base", {
+        method: "POST",
+        data: {
+          ...data,
+          tags: data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean),
+        },
       });
     },
     onSuccess: () => {
@@ -100,12 +116,10 @@ export default function KnowledgeBase() {
   });
 
   const updateArticleMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return await apiRequest(`/api/knowledge-base/${id}`, "PATCH", {
-        ...data,
-        tags: typeof data.tags === 'string' 
-          ? data.tags.split(",").map((tag: string) => tag.trim()).filter(Boolean)
-          : data.tags,
+    mutationFn: async ({ id, data }: { id: number; data: Partial<EditableArticle> }) => {
+      return await apiRequest(`/api/knowledge-base/${id}`, {
+        method: "PATCH",
+        data,
       });
     },
     onSuccess: () => {
@@ -127,7 +141,9 @@ export default function KnowledgeBase() {
 
   const deleteArticleMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/knowledge-base/${id}`, "DELETE");
+      return await apiRequest(`/api/knowledge-base/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/knowledge-base"] });
@@ -145,7 +161,7 @@ export default function KnowledgeBase() {
     },
   });
 
-  const filteredArticles = articles.filter(article => {
+  const filteredArticles = normalizedArticles.filter(article => {
     const matchesSearch = article.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          article.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          article.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -326,7 +342,7 @@ export default function KnowledgeBase() {
             <CardTitle className="text-sm font-medium">Public Articles</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{articles.filter(a => a.isPublic).length}</div>
+            <div className="text-2xl font-bold">{normalizedArticles.filter(a => a.isPublic).length}</div>
           </CardContent>
         </Card>
         <Card>
@@ -353,65 +369,70 @@ export default function KnowledgeBase() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredArticles.map((article) => (
-            <Card key={article.id} className="hover:shadow-md transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="space-y-1">
-                    <CardTitle className="text-lg">{article.title}</CardTitle>
-                    <Badge variant="secondary">{article.category}</Badge>
+          {filteredArticles.map((article) => {
+            const createdLabel = article.createdAt
+              ? format(new Date(article.createdAt), "MMM d, yyyy")
+              : "Unknown";
+            return (
+              <Card key={article.id} className="hover:shadow-md transition-shadow">
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1">
+                      <CardTitle className="text-lg">{article.title}</CardTitle>
+                      <Badge variant="secondary">{article.category}</Badge>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {article.isPublic && (
+                        <Badge variant="outline">
+                          <Eye className="h-3 w-3 mr-1" />
+                          Public
+                        </Badge>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    {article.isPublic && (
-                      <Badge variant="outline">
-                        <Eye className="h-3 w-3 mr-1" />
-                        Public
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground text-sm mb-4 line-clamp-3">
+                    {article.content.substring(0, 150)}...
+                  </p>
+                  <div className="flex flex-wrap gap-1 mb-4">
+                    {article.tags.slice(0, 3).map((tag, index) => (
+                      <Badge key={index} variant="outline" className="text-xs">
+                        <Tag className="h-3 w-3 mr-1" />
+                        {tag}
+                      </Badge>
+                    ))}
+                    {article.tags.length > 3 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{article.tags.length - 3} more
                       </Badge>
                     )}
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground text-sm mb-4 line-clamp-3">
-                  {article.content.substring(0, 150)}...
-                </p>
-                <div className="flex flex-wrap gap-1 mb-4">
-                  {article.tags.slice(0, 3).map((tag, index) => (
-                    <Badge key={index} variant="outline" className="text-xs">
-                      <Tag className="h-3 w-3 mr-1" />
-                      {tag}
-                    </Badge>
-                  ))}
-                  {article.tags.length > 3 && (
-                    <Badge variant="outline" className="text-xs">
-                      +{article.tags.length - 3} more
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground mb-4">
-                  <span>Created {format(new Date(article.createdAt), "MMM d, yyyy")}</span>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setEditingArticle(article)}
-                  >
-                    <Edit className="h-3 w-3 mr-1" />
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => deleteArticleMutation.mutate(article.id)}
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" />
-                    Delete
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  <div className="flex items-center justify-between text-xs text-muted-foreground mb-4">
+                    <span>Created {createdLabel}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingArticle(normalizeArticle(article))}
+                    >
+                      <Edit className="h-3 w-3 mr-1" />
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => deleteArticleMutation.mutate(article.id)}
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" />
+                      Delete
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 

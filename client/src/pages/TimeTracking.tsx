@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Project } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,12 +26,25 @@ interface TimeEntry {
   createdAt: string;
 }
 
+type RunningEntry = {
+  description: string;
+  startTime: string;
+  hourlyRate: number;
+  projectId?: number;
+};
+
+type CreateTimeEntryPayload = RunningEntry & {
+  endTime: string;
+  totalHours: number;
+  totalAmount: number;
+};
+
 export default function TimeTracking() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isTimerRunning, setIsTimerRunning] = useState(false);
-  const [currentEntry, setCurrentEntry] = useState<any>(null);
+  const [currentEntry, setCurrentEntry] = useState<RunningEntry | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [newEntry, setNewEntry] = useState({
     description: "",
@@ -43,14 +57,17 @@ export default function TimeTracking() {
     enabled: !!user,
   });
 
-  const { data: projects = [] } = useQuery({
+  const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
     enabled: !!user,
   });
 
   const createTimeEntryMutation = useMutation({
-    mutationFn: async (data: any) => {
-      return await apiRequest("/api/time-entries", "POST", data);
+    mutationFn: async (data: CreateTimeEntryPayload) => {
+      return await apiRequest("/api/time-entries", {
+        method: "POST",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
@@ -80,8 +97,11 @@ export default function TimeTracking() {
   });
 
   const updateTimeEntryMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return await apiRequest(`/api/time-entries/${id}`, "PATCH", data);
+    mutationFn: async ({ id, data }: { id: number; data: Partial<TimeEntry> }) => {
+      return await apiRequest(`/api/time-entries/${id}`, {
+        method: "PATCH",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-entries"] });
@@ -277,7 +297,7 @@ export default function TimeTracking() {
                     onChange={(e) => setNewEntry(prev => ({ ...prev, projectId: e.target.value ? parseInt(e.target.value) : undefined }))}
                   >
                     <option value="">Select a project</option>
-                    {projects.map((project: any) => (
+                    {projects.map((project) => (
                       <option key={project.id} value={project.id}>
                         {project.title}
                       </option>

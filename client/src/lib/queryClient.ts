@@ -7,15 +7,36 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+type ApiPayload = Record<string, unknown> | FormData;
+interface ApiRequestOptions {
+  method?: string;
+  data?: ApiPayload;
+  headers?: Record<string, string>;
+}
+
 export async function apiRequest(
-  method: string,
   url: string,
-  data?: unknown | undefined,
+  { method = "GET", data, headers: customHeaders }: ApiRequestOptions = {},
 ): Promise<Response> {
+  const isFormData = typeof FormData !== "undefined" && data instanceof FormData;
+  const headers: Record<string, string> = { ...(customHeaders ?? {}) };
+
+  let body: BodyInit | undefined;
+  if (data !== undefined) {
+    if (isFormData) {
+      body = data as FormData;
+    } else {
+      body = JSON.stringify(data);
+      if (!headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+    }
+  }
+
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
-    body: data ? JSON.stringify(data) : undefined,
+    headers: Object.keys(headers).length ? headers : undefined,
+    body,
     credentials: "include",
   });
 

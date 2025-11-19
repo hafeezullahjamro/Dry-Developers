@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Project } from "@shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export default function PortfolioSection() {
-  const { data: projects, isLoading } = useQuery({
+  const { data: projects, isLoading } = useQuery<Project[]>({
     queryKey: ["/api/public/projects"],
   });
 
-  const portfolioProjects = projects || [];
+  const portfolioProjects = projects ?? [];
 
   // Fallback projects for demonstration if no projects exist
   const fallbackProjects = [
@@ -61,7 +62,9 @@ export default function PortfolioSection() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {displayProjects.map((project: any) => (
+            {displayProjects.map((project) => {
+              const technologies = project.technologies ?? [];
+              return (
               <Card 
                 key={project.id} 
                 className="bg-dark-light border-gray-700 overflow-hidden hover:scale-105 transition-transform duration-300 group"
@@ -80,9 +83,9 @@ export default function PortfolioSection() {
                     {project.description}
                   </p>
                   
-                  {project.technologies && (
+                  {technologies.length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-4">
-                      {project.technologies.map((tech: string, index: number) => (
+                      {technologies.map((tech, index) => (
                         <Badge 
                           key={index} 
                           variant="secondary" 
@@ -116,7 +119,8 @@ export default function PortfolioSection() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            );
+            })}
           </div>
         )}
 

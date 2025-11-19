@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ClientRequest } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { format } from "date-fns";
-import { MessageSquare, Search, Eye, CheckCircle, XCircle, Clock, Mail, Phone, DollarSign } from "lucide-react";
+import { MessageSquare, Search, Eye, CheckCircle, XCircle, Clock, Mail, DollarSign } from "lucide-react";
 import AdminSidebar from "@/components/AdminSidebar";
 
 export default function AdminClientRequests() {
@@ -22,17 +23,20 @@ export default function AdminClientRequests() {
   
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedRequest, setSelectedRequest] = useState<any>(null);
+  const [selectedRequest, setSelectedRequest] = useState<ClientRequest | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
-  const { data: clientRequests = [], isLoading } = useQuery({
+  const { data: clientRequests = [], isLoading } = useQuery<ClientRequest[]>({
     queryKey: ["/api/admin/client-requests"],
     enabled: !!user && user.role === "admin",
   });
 
   const updateRequestMutation = useMutation({
     mutationFn: async ({ requestId, status }: { requestId: number; status: string }) => {
-      return await apiRequest(`/api/admin/client-request/${requestId}`, "PATCH", { status });
+      return await apiRequest(`/api/admin/client-request/${requestId}`, {
+        method: "PATCH",
+        data: { status },
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/client-requests"] });
@@ -75,15 +79,17 @@ export default function AdminClientRequests() {
     );
   }
 
-  const filteredRequests = clientRequests.filter((request: any) => {
-    const matchesSearch = 
-      request.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.projectType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      request.message.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesStatus = statusFilter === "all" || request.status === statusFilter;
-    
+  const filteredRequests = clientRequests.filter((request) => {
+    const status = request.status ?? "pending";
+    const term = searchTerm.toLowerCase();
+    const matchesSearch =
+      request.name.toLowerCase().includes(term) ||
+      request.email.toLowerCase().includes(term) ||
+      (request.projectType ?? "").toLowerCase().includes(term) ||
+      (request.message ?? "").toLowerCase().includes(term);
+
+    const matchesStatus = statusFilter === "all" || status === statusFilter;
+
     return matchesSearch && matchesStatus;
   });
 
@@ -126,7 +132,7 @@ export default function AdminClientRequests() {
                   {clientRequests.length} Total Requests
                 </Badge>
                 <Badge variant="secondary">
-                  {clientRequests.filter((r: any) => r.status === "pending").length} Pending
+                  {clientRequests.filter((r) => r.status === "pending").length} Pending
                 </Badge>
               </div>
             </div>
@@ -166,7 +172,7 @@ export default function AdminClientRequests() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-yellow-600">
-                    {clientRequests.filter((r: any) => r.status === "pending").length}
+                    {clientRequests.filter((r) => r.status === "pending").length}
                   </p>
                   <p className="text-sm text-muted-foreground">Pending</p>
                 </div>
@@ -176,7 +182,7 @@ export default function AdminClientRequests() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-blue-600">
-                    {clientRequests.filter((r: any) => r.status === "in_progress").length}
+                    {clientRequests.filter((r) => r.status === "in_progress").length}
                   </p>
                   <p className="text-sm text-muted-foreground">In Progress</p>
                 </div>
@@ -186,7 +192,7 @@ export default function AdminClientRequests() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-green-600">
-                    {clientRequests.filter((r: any) => r.status === "completed").length}
+                    {clientRequests.filter((r) => r.status === "completed").length}
                   </p>
                   <p className="text-sm text-muted-foreground">Completed</p>
                 </div>
@@ -196,7 +202,10 @@ export default function AdminClientRequests() {
               <CardContent className="p-4">
                 <div className="text-center">
                   <p className="text-2xl font-bold text-primary">
-                    ${clientRequests.reduce((acc: number, r: any) => acc + (r.budget || 0), 0).toLocaleString()}
+                    $
+                    {clientRequests
+                      .reduce((acc, request) => acc + Number(request.budget ?? 0), 0)
+                      .toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">Total Budget</p>
                 </div>
@@ -206,17 +215,19 @@ export default function AdminClientRequests() {
 
           {/* Requests List */}
           <div className="space-y-4">
-            {filteredRequests.map((request: any) => (
-              <Card key={request.id} className="relative">
+            {filteredRequests.map((request) => {
+              const status = request.status ?? "pending";
+              return (
+                <Card key={request.id} className="relative">
                 <CardContent className="p-6">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-2">
+                        <div className="flex items-center space-x-3 mb-2">
                         <h3 className="text-lg font-semibold">{request.name}</h3>
-                        <Badge className={getStatusColor(request.status)}>
+                        <Badge className={getStatusColor(status)}>
                           <div className="flex items-center space-x-1">
-                            {getStatusIcon(request.status)}
-                            <span>{request.status.replace("_", " ")}</span>
+                            {getStatusIcon(status)}
+                            <span>{status.replace("_", " ")}</span>
                           </div>
                         </Badge>
                       </div>
@@ -226,12 +237,6 @@ export default function AdminClientRequests() {
                           <Mail className="h-4 w-4" />
                           <span>{request.email}</span>
                         </div>
-                        {request.phone && (
-                          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                            <Phone className="h-4 w-4" />
-                            <span>{request.phone}</span>
-                          </div>
-                        )}
                         <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                           <DollarSign className="h-4 w-4" />
                           <span>Budget: ${request.budget?.toLocaleString()}</span>
@@ -247,7 +252,10 @@ export default function AdminClientRequests() {
 
                       <div className="flex items-center justify-between">
                         <div className="text-xs text-muted-foreground">
-                          Submitted {format(new Date(request.createdAt), "MMM dd, yyyy 'at' h:mm a")}
+                          Submitted{" "}
+                          {request.createdAt
+                            ? format(new Date(request.createdAt), "MMM dd, yyyy 'at' h:mm a")
+                            : "Date unavailable"}
                         </div>
                         
                         <div className="flex items-center space-x-2">
@@ -310,7 +318,8 @@ export default function AdminClientRequests() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            );
+            })}
           </div>
 
           {filteredRequests.length === 0 && (
@@ -348,21 +357,17 @@ export default function AdminClientRequests() {
                   <p className="text-sm text-muted-foreground">{selectedRequest.email}</p>
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Phone</label>
-                  <p className="text-sm text-muted-foreground">{selectedRequest.phone || "Not provided"}</p>
-                </div>
-                <div>
                   <label className="text-sm font-medium">Budget</label>
                   <p className="text-sm text-muted-foreground">${selectedRequest.budget?.toLocaleString()}</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium">Project Type</label>
-                  <p className="text-sm text-muted-foreground">{selectedRequest.projectType}</p>
+                  <p className="text-sm text-muted-foreground">{selectedRequest.projectType || "Not specified"}</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium">Status</label>
-                  <Badge className={getStatusColor(selectedRequest.status)}>
-                    {selectedRequest.status.replace("_", " ")}
+                  <Badge className={getStatusColor(selectedRequest.status ?? "pending")}>
+                    {(selectedRequest.status ?? "pending").replace("_", " ")}
                   </Badge>
                 </div>
               </div>
@@ -374,12 +379,14 @@ export default function AdminClientRequests() {
                 </div>
               </div>
               
-              <div>
-                <label className="text-sm font-medium">Submitted</label>
-                <p className="text-sm text-muted-foreground">
-                  {format(new Date(selectedRequest.createdAt), "MMMM dd, yyyy 'at' h:mm a")}
-                </p>
-              </div>
+                <div>
+                  <label className="text-sm font-medium">Submitted</label>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedRequest.createdAt
+                      ? format(new Date(selectedRequest.createdAt), "MMMM dd, yyyy 'at' h:mm a")
+                      : "Date unavailable"}
+                  </p>
+                </div>
             </div>
           )}
           

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Project } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -57,23 +58,26 @@ export default function InvoiceManagement() {
     enabled: !!user,
   });
 
-  const { data: projects = [] } = useQuery({
+  const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
     enabled: !!user,
   });
 
   const createInvoiceMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: typeof newInvoice) => {
       const taxAmount = (data.amount * data.taxRate) / 100;
       const totalAmount = data.amount + taxAmount;
       const invoiceNumber = `INV-${Date.now()}`;
       
-      return await apiRequest("/api/invoices", "POST", {
-        ...data,
-        invoiceNumber,
-        taxAmount,
-        totalAmount,
-        status: "draft",
+      return await apiRequest("/api/invoices", {
+        method: "POST",
+        data: {
+          ...data,
+          invoiceNumber,
+          taxAmount,
+          totalAmount,
+          status: "draft",
+        },
       });
     },
     onSuccess: () => {
@@ -114,8 +118,11 @@ export default function InvoiceManagement() {
   });
 
   const updateInvoiceMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return await apiRequest(`/api/invoices/${id}`, "PATCH", data);
+    mutationFn: async ({ id, data }: { id: number; data: Partial<Invoice> }) => {
+      return await apiRequest(`/api/invoices/${id}`, {
+        method: "PATCH",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
@@ -146,7 +153,7 @@ export default function InvoiceManagement() {
     createInvoiceMutation.mutate(newInvoice);
   };
 
-  const handleStatusChange = (invoice: Invoice, newStatus: string) => {
+  const handleStatusChange = (invoice: Invoice, newStatus: Invoice["status"]) => {
     updateInvoiceMutation.mutate({
       id: invoice.id,
       data: { status: newStatus },
@@ -238,7 +245,7 @@ export default function InvoiceManagement() {
                   onChange={(e) => setNewInvoice(prev => ({ ...prev, projectId: e.target.value ? parseInt(e.target.value) : undefined }))}
                 >
                   <option value="">Select a project</option>
-                  {projects.map((project: any) => (
+                  {projects.map((project) => (
                     <option key={project.id} value={project.id}>
                       {project.title}
                     </option>

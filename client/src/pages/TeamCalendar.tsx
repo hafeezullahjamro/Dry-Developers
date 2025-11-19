@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Meeting as MeetingRecord, Project } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,22 +10,61 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import type { AdminDevelopersResponse } from "@/types/api";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { Calendar, Plus, Video, Users, Clock, Edit, Trash2 } from "lucide-react";
-import { format, startOfWeek, endOfWeek, addDays, isSameDay, parseISO } from "date-fns";
+import { format, startOfWeek, endOfWeek, addDays, isSameDay } from "date-fns";
 
-interface Meeting {
-  id: number;
+type Meeting = MeetingRecord & {
+  attendees: string[];
+};
+
+type MeetingFormState = {
   title: string;
   description: string;
   startTime: string;
   endTime: string;
-  meetingUrl?: string;
+  meetingUrl: string;
   projectId?: number;
-  organizerId: string;
   attendees: string[];
-  createdAt: string;
-}
+};
+
+type EditingMeetingState = MeetingFormState & {
+  id: number;
+};
+
+const toDateValue = (value: string | Date | null | undefined) => {
+  if (!value) {
+    return null;
+  }
+  return value instanceof Date ? value : new Date(value);
+};
+
+const toInputDateTime = (value: string | Date | null | undefined) => {
+  const dateValue = toDateValue(value);
+  if (!dateValue) {
+    return "";
+  }
+  const offset = dateValue.getTimezoneOffset();
+  const localDate = new Date(dateValue.getTime() - offset * 60000);
+  return localDate.toISOString().slice(0, 16);
+};
+
+const formatDateLabel = (value: string | Date | null | undefined, pattern: string) => {
+  const dateValue = toDateValue(value);
+  return dateValue ? format(dateValue, pattern) : "N/A";
+};
+
+const mapMeetingToFormState = (meeting: Meeting): EditingMeetingState => ({
+  id: meeting.id,
+  title: meeting.title,
+  description: meeting.description ?? "",
+  startTime: toInputDateTime(meeting.startTime),
+  endTime: toInputDateTime(meeting.endTime),
+  meetingUrl: meeting.meetingUrl ?? "",
+  projectId: meeting.projectId ?? undefined,
+  attendees: meeting.attendees ?? [],
+});
 
 const meetingTypes = [
   "Team Standup",
@@ -43,9 +83,9 @@ export default function TeamCalendar() {
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [editingMeeting, setEditingMeeting] = useState<Meeting | null>(null);
+  const [editingMeeting, setEditingMeeting] = useState<EditingMeetingState | null>(null);
   const [viewMode, setViewMode] = useState<"week" | "day">("week");
-  const [newMeeting, setNewMeeting] = useState({
+  const [newMeeting, setNewMeeting] = useState<MeetingFormState>({
     title: "",
     description: "",
     startTime: "",
@@ -60,19 +100,22 @@ export default function TeamCalendar() {
     enabled: !!user,
   });
 
-  const { data: projects = [] } = useQuery({
+  const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
     enabled: !!user,
   });
 
-  const { data: developers = [] } = useQuery({
+  const { data: developers } = useQuery<AdminDevelopersResponse>({
     queryKey: ["/api/admin/developers"],
     enabled: !!user,
   });
 
   const createMeetingMutation = useMutation({
-    mutationFn: async (data: any) => {
-      return await apiRequest("/api/meetings", "POST", data);
+    mutationFn: async (data: MeetingFormState) => {
+      return await apiRequest("/api/meetings", {
+        method: "POST",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meetings"] });
@@ -112,8 +155,11 @@ export default function TeamCalendar() {
   });
 
   const updateMeetingMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return await apiRequest(`/api/meetings/${id}`, "PATCH", data);
+    mutationFn: async ({ id, data }: { id: number; data: Partial<MeetingFormState> }) => {
+      return await apiRequest(`/api/meetings/${id}`, {
+        method: "PATCH",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meetings"] });
@@ -134,7 +180,9 @@ export default function TeamCalendar() {
 
   const deleteMeetingMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/meetings/${id}`, "DELETE");
+      return await apiRequest(`/api/meetings/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/meetings"] });
@@ -166,17 +214,10 @@ export default function TeamCalendar() {
 
   const handleUpdateMeeting = () => {
     if (!editingMeeting) return;
+    const { id, ...payload } = editingMeeting;
     updateMeetingMutation.mutate({
-      id: editingMeeting.id,
-      data: {
-        title: editingMeeting.title,
-        description: editingMeeting.description,
-        startTime: editingMeeting.startTime,
-        endTime: editingMeeting.endTime,
-        meetingUrl: editingMeeting.meetingUrl,
-        projectId: editingMeeting.projectId,
-        attendees: editingMeeting.attendees,
-      },
+      id,
+      data: payload,
     });
   };
 
@@ -186,17 +227,25 @@ export default function TeamCalendar() {
   };
 
   const getMeetingsForDate = (date: Date) => {
-    return meetings.filter(meeting => 
-      isSameDay(parseISO(meeting.startTime), date)
-    ).sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+    return meetings
+      .filter((meeting) => {
+        const start = toDateValue(meeting.startTime);
+        return start ? isSameDay(start, date) : false;
+      })
+      .sort((a, b) => {
+        const startA = toDateValue(a.startTime)?.getTime() ?? 0;
+        const startB = toDateValue(b.startTime)?.getTime() ?? 0;
+        return startA - startB;
+      });
   };
 
   const todaysMeetings = getMeetingsForDate(new Date());
-  const upcomingMeetings = meetings.filter(meeting => {
-    const meetingDate = parseISO(meeting.startTime);
-    const today = new Date();
-    return meetingDate > today;
-  }).slice(0, 5);
+  const upcomingMeetings = meetings
+    .filter((meeting) => {
+      const start = toDateValue(meeting.startTime);
+      return start ? start > new Date() : false;
+    })
+    .slice(0, 5);
 
   if (isLoading) {
     return (
@@ -304,7 +353,7 @@ export default function TeamCalendar() {
                       onChange={(e) => setNewMeeting(prev => ({ ...prev, projectId: e.target.value ? parseInt(e.target.value) : undefined }))}
                     >
                       <option value="">Select a project</option>
-                      {projects.map((project: any) => (
+                      {projects.map((project) => (
                         <option key={project.id} value={project.id}>
                           {project.title}
                         </option>
@@ -315,7 +364,7 @@ export default function TeamCalendar() {
                 <div>
                   <label className="text-sm font-medium">Attendees</label>
                   <div className="mt-2 space-y-2">
-                    {developers.approved?.map((dev: any) => (
+                    {developers?.approved?.map((dev) => (
                       <div key={dev.id} className="flex items-center space-x-2">
                         <input
                           type="checkbox"
@@ -336,7 +385,7 @@ export default function TeamCalendar() {
                           }}
                         />
                         <label htmlFor={`attendee-${dev.id}`} className="text-sm">
-                          {dev.firstName} {dev.lastName} ({dev.designation})
+                          {dev.firstName} {dev.lastName} ({dev.position ?? "Team member"})
                         </label>
                       </div>
                     ))}
@@ -388,7 +437,7 @@ export default function TeamCalendar() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{developers.approved?.length || 0}</div>
+            <div className="text-2xl font-bold">{developers?.approved?.length ?? 0}</div>
             <p className="text-xs text-muted-foreground">Active developers</p>
           </CardContent>
         </Card>
@@ -444,11 +493,11 @@ export default function TeamCalendar() {
                           <div
                             key={meeting.id}
                             className="text-xs p-1 bg-blue-100 dark:bg-blue-900 rounded cursor-pointer hover:bg-blue-200 dark:hover:bg-blue-800"
-                            onClick={() => setEditingMeeting(meeting)}
+                            onClick={() => setEditingMeeting(mapMeetingToFormState(meeting))}
                           >
                             <div className="font-medium truncate">{meeting.title}</div>
                             <div className="text-muted-foreground">
-                              {format(parseISO(meeting.startTime), "HH:mm")}
+                              {formatDateLabel(meeting.startTime, "HH:mm")}
                             </div>
                           </div>
                         ))}
@@ -468,7 +517,7 @@ export default function TeamCalendar() {
                           <h4 className="font-medium">{meeting.title}</h4>
                           <p className="text-sm text-muted-foreground">{meeting.description}</p>
                           <p className="text-xs text-muted-foreground">
-                            {format(parseISO(meeting.startTime), "HH:mm")} - {format(parseISO(meeting.endTime), "HH:mm")}
+                            {formatDateLabel(meeting.startTime, "HH:mm")} - {formatDateLabel(meeting.endTime, "HH:mm")}
                           </p>
                         </div>
                         <div className="flex gap-2">
@@ -480,7 +529,7 @@ export default function TeamCalendar() {
                               </a>
                             </Button>
                           )}
-                          <Button size="sm" variant="outline" onClick={() => setEditingMeeting(meeting)}>
+                          <Button size="sm" variant="outline" onClick={() => setEditingMeeting(mapMeetingToFormState(meeting))}>
                             <Edit className="h-4 w-4" />
                           </Button>
                         </div>
@@ -509,18 +558,23 @@ export default function TeamCalendar() {
                     <div key={meeting.id} className="p-3 border rounded-lg">
                       <h4 className="font-medium text-sm">{meeting.title}</h4>
                       <p className="text-xs text-muted-foreground mb-2">
-                        {format(parseISO(meeting.startTime), "MMM d, HH:mm")}
+                        {formatDateLabel(meeting.startTime, "MMM d, HH:mm")}
                       </p>
                       <div className="flex gap-1">
                         {meeting.meetingUrl && (
-                          <Button size="xs" variant="outline" asChild>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
                             <a href={meeting.meetingUrl} target="_blank" rel="noopener noreferrer">
                               <Video className="h-3 w-3 mr-1" />
                               Join
                             </a>
                           </Button>
                         )}
-                        <Button size="xs" variant="outline" onClick={() => setEditingMeeting(meeting)}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => setEditingMeeting(mapMeetingToFormState(meeting))}
+                        >
                           <Edit className="h-3 w-3" />
                         </Button>
                       </div>

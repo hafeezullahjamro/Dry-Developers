@@ -1,5 +1,6 @@
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Notification, Task } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,26 +17,29 @@ function DeveloperDashboard() {
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [selectedTask, setSelectedTask] = useState<any>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [submissionData, setSubmissionData] = useState({
     progress: 0,
     submissionUrl: "",
     status: "in_progress",
   });
 
-  const { data: tasks, error: tasksError } = useQuery({
+  const { data: tasks = [], error: tasksError } = useQuery<Task[]>({
     queryKey: ["/api/developer/tasks"],
     enabled: !!user,
   });
 
-  const { data: notifications } = useQuery({
+  const { data: notifications = [] } = useQuery<Notification[]>({
     queryKey: ["/api/developer/notifications"],
     enabled: !!user,
   });
 
   const updateTaskMutation = useMutation({
-    mutationFn: async ({ taskId, data }: { taskId: number; data: any }) => {
-      await apiRequest(`/api/developer/task/${taskId}`, "PATCH", data);
+    mutationFn: async ({ taskId, data }: { taskId: number; data: Partial<Task> }) => {
+      await apiRequest(`/api/developer/task/${taskId}`, {
+        method: "PATCH",
+        data,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/developer/tasks"] });
@@ -94,8 +98,8 @@ function DeveloperDashboard() {
     return null;
   }
 
-  const userTasks = tasks || [];
-  const userNotifications = notifications || [];
+  const userTasks = tasks;
+  const userNotifications = notifications;
 
   const handleTaskSubmission = () => {
     if (!selectedTask) return;
@@ -323,7 +327,7 @@ function DeveloperDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {userNotifications.slice(0, 5).map((notification: any) => (
+                    {userNotifications.slice(0, 5).map((notification) => (
                       <div key={notification.id} className="flex items-start space-x-3">
                         <div className={`w-2 h-2 rounded-full mt-2 ${
                           notification.type === "success" ? "bg-secondary" :
@@ -333,7 +337,9 @@ function DeveloperDashboard() {
                         <div>
                           <p className="text-sm">{notification.title}</p>
                           <p className="text-xs text-gray-400">
-                            {new Date(notification.createdAt).toLocaleDateString()}
+                            {notification.createdAt
+                              ? new Date(notification.createdAt).toLocaleDateString()
+                              : ""}
                           </p>
                         </div>
                       </div>
