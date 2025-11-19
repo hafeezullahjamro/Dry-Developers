@@ -1,0 +1,1359 @@
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRY Developers - Don't Repeat Yourself | Professional Software House</title>
+    <meta name="description" content="Professional Software House Management System - Web Development, AI Solutions, Mobile Apps & Automation Services">
+    <meta property="og:title" content="DRY Developers - Professional Software House">
+    <meta property="og:description" content="Expert development team specializing in Web, AI, Mobile, and Automation solutions">
+    <meta property="og:type" content="website">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366F1',
+                        secondary: '#10B981',
+                        accent: '#F59E0B',
+                        dark: '#0F172A',
+                        'dark-light': '#1E293B',
+                        'gray-custom': '#374151'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    },
+                    animation: {
+                        'fade-in-up': 'fadeInUp 0.6s ease-out',
+                        'counter': 'counter 2s ease-out',
+                        'float': 'float 3s ease-in-out infinite'
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes counter {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .code-bg {
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 75% 75%, rgba(16, 185, 129, 0.1) 0%, transparent 50%);
+        }
+    </style>
+</head>
+<body class="bg-dark text-white font-sans overflow-x-hidden">
+    
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 glassmorphism transition-all duration-300" id="navbar">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
+                        <i class="fas fa-code text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                            DRY Developers
+                        </span>
+                        <div class="text-xs text-gray-400">Don't Repeat Yourself</div>
+                    </div>
+                </div>
+
+                <!-- Desktop Navigation -->
+                <div class="hidden md:flex space-x-8">
+                    <a href="#home" class="nav-link hover:text-primary transition-colors">Home</a>
+                    <a href="#about" class="nav-link hover:text-primary transition-colors">About</a>
+                    <a href="#services" class="nav-link hover:text-primary transition-colors">Services</a>
+                    <a href="#team" class="nav-link hover:text-primary transition-colors">Team</a>
+                    <a href="#portfolio" class="nav-link hover:text-primary transition-colors">Portfolio</a>
+                    <a href="#contact" class="nav-link hover:text-primary transition-colors">Contact</a>
+                </div>
+
+                <!-- CTA Buttons -->
+                <div class="hidden md:flex items-center space-x-4">
+                    <button onclick="showView('developer')" class="text-sm hover:text-primary transition-colors">
+                        Developer Portal
+                    </button>
+                    <button onclick="showView('admin')" class="text-sm hover:text-primary transition-colors">
+                        Admin Panel
+                    </button>
+                    <button class="bg-primary hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                        Hire Us
+                    </button>
+                </div>
+
+                <!-- Mobile Menu Button -->
+                <button class="md:hidden text-white">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <div id="content-container">
+        
+        <!-- PUBLIC WEBSITE VIEW -->
+        <div id="public-view" class="view-container">
+            
+            <!-- Hero Section -->
+            <section id="home" class="min-h-screen flex items-center relative code-bg">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                        <div class="text-center lg:text-left animate-fade-in-up">
+                            <h1 class="text-5xl lg:text-6xl font-bold mb-6 leading-tight">
+                                We Build
+                                <span class="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                                    Digital Solutions
+                                </span>
+                                That Scale
+                            </h1>
+                            <p class="text-xl text-gray-300 mb-8 leading-relaxed">
+                                Professional software house specializing in Web Development, AI Solutions, 
+                                Mobile Applications, and Automation. We turn your ideas into powerful digital experiences.
+                            </p>
+                            
+                            <!-- Stats Counter -->
+                            <div class="grid grid-cols-3 gap-8 mb-8">
+                                <div class="text-center">
+                                    <div class="text-3xl font-bold text-primary" data-target="47">0</div>
+                                    <div class="text-sm text-gray-400">Projects Delivered</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-3xl font-bold text-secondary" data-target="23">0</div>
+                                    <div class="text-sm text-gray-400">Expert Developers</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-3xl font-bold text-accent" data-target="98">0</div>
+                                    <div class="text-sm text-gray-400">Client Satisfaction</div>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                                <button class="bg-primary hover:bg-indigo-700 px-8 py-4 rounded-lg font-semibold transition-all transform hover:scale-105">
+                                    <i class="fas fa-rocket mr-2"></i>
+                                    Start Your Project
+                                </button>
+                                <button class="border border-gray-600 hover:border-primary px-8 py-4 rounded-lg font-semibold transition-all">
+                                    <i class="fas fa-users mr-2"></i>
+                                    Join Our Team
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Hero Visual -->
+                        <div class="relative animate-float hidden lg:block">
+                            <div class="relative z-10 glassmorphism rounded-2xl p-8">
+                                <div class="space-y-4">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                                        <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                                        <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                                    </div>
+                                    <div class="bg-dark-light rounded-lg p-4 font-mono text-sm">
+                                        <div class="text-secondary">const</div>
+                                        <div class="text-primary ml-4">solution = await</div>
+                                        <div class="text-accent ml-8">DRYDevelopers.build({</div>
+                                        <div class="text-gray-300 ml-12">innovation: true,</div>
+                                        <div class="text-gray-300 ml-12">quality: 'exceptional',</div>
+                                        <div class="text-gray-300 ml-12">delivery: 'on-time'</div>
+                                        <div class="text-accent ml-8">});</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- About Section -->
+            <section id="about" class="py-20 bg-dark-light">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold mb-6">About DRY Developers</h2>
+                        <p class="text-xl text-gray-300 max-w-3xl mx-auto">
+                            We're a university-based team of passionate developers who believe in the 
+                            DRY principle - Don't Repeat Yourself. We create efficient, scalable solutions 
+                            that solve real-world problems.
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        <div class="bg-dark rounded-xl p-8 hover:bg-gray-800 transition-colors">
+                            <div class="w-12 h-12 bg-primary/20 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-lightbulb text-primary text-xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Innovation First</h3>
+                            <p class="text-gray-300">We leverage cutting-edge technologies to build future-ready solutions.</p>
+                        </div>
+                        
+                        <div class="bg-dark rounded-xl p-8 hover:bg-gray-800 transition-colors">
+                            <div class="w-12 h-12 bg-secondary/20 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-users text-secondary text-xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Team Excellence</h3>
+                            <p class="text-gray-300">Our diverse team brings together expertise from multiple domains.</p>
+                        </div>
+                        
+                        <div class="bg-dark rounded-xl p-8 hover:bg-gray-800 transition-colors">
+                            <div class="w-12 h-12 bg-accent/20 rounded-lg flex items-center justify-center mb-6">
+                                <i class="fas fa-clock text-accent text-xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Timely Delivery</h3>
+                            <p class="text-gray-300">We understand the importance of deadlines and deliver on time, every time.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Services Section -->
+            <section id="services" class="py-20">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold mb-6">Our Services</h2>
+                        <p class="text-xl text-gray-300 max-w-2xl mx-auto">
+                            From concept to deployment, we offer comprehensive development services 
+                            tailored to your business needs.
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                        <div class="group bg-gradient-to-br from-dark-light to-dark rounded-xl p-8 hover:scale-105 transition-transform duration-300">
+                            <div class="w-16 h-16 bg-gradient-to-br from-primary to-indigo-700 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-globe text-white text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Web Development</h3>
+                            <p class="text-gray-300 mb-4">Modern, responsive websites and web applications using React, Node.js, and cutting-edge frameworks.</p>
+                            <ul class="text-sm text-gray-400 space-y-1">
+                                <li>• Frontend Development</li>
+                                <li>• Backend APIs</li>
+                                <li>• Database Design</li>
+                                <li>• Cloud Deployment</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="group bg-gradient-to-br from-dark-light to-dark rounded-xl p-8 hover:scale-105 transition-transform duration-300">
+                            <div class="w-16 h-16 bg-gradient-to-br from-secondary to-green-700 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-brain text-white text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">AI Solutions</h3>
+                            <p class="text-gray-300 mb-4">Intelligent automation and machine learning solutions to enhance your business processes.</p>
+                            <ul class="text-sm text-gray-400 space-y-1">
+                                <li>• Machine Learning</li>
+                                <li>• Natural Language Processing</li>
+                                <li>• Computer Vision</li>
+                                <li>• Chatbot Development</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="group bg-gradient-to-br from-dark-light to-dark rounded-xl p-8 hover:scale-105 transition-transform duration-300">
+                            <div class="w-16 h-16 bg-gradient-to-br from-accent to-orange-700 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-mobile-alt text-white text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Mobile Apps</h3>
+                            <p class="text-gray-300 mb-4">Native and cross-platform mobile applications for iOS and Android platforms.</p>
+                            <ul class="text-sm text-gray-400 space-y-1">
+                                <li>• React Native</li>
+                                <li>• Flutter Development</li>
+                                <li>• UI/UX Design</li>
+                                <li>• App Store Deployment</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="group bg-gradient-to-br from-dark-light to-dark rounded-xl p-8 hover:scale-105 transition-transform duration-300">
+                            <div class="w-16 h-16 bg-gradient-to-br from-purple-600 to-pink-700 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                                <i class="fas fa-cogs text-white text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-4">Automation</h3>
+                            <p class="text-gray-300 mb-4">Streamline your workflows with custom automation solutions and integrations.</p>
+                            <ul class="text-sm text-gray-400 space-y-1">
+                                <li>• Process Automation</li>
+                                <li>• API Integrations</li>
+                                <li>• Workflow Optimization</li>
+                                <li>• Custom Scripts</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Team Section -->
+            <section id="team" class="py-20 bg-dark-light">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold mb-6">Meet Our Team</h2>
+                        <p class="text-xl text-gray-300 max-w-2xl mx-auto">
+                            Our diverse team of experts brings together years of experience 
+                            and cutting-edge skills to deliver exceptional results.
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                        <!-- Team Member 1 -->
+                        <div class="bg-dark rounded-xl p-6 text-center hover:bg-gray-800 transition-colors group">
+                            <!-- Professional developer headshot -->
+                            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400" 
+                                 alt="Team member - Software Engineer" 
+                                 class="w-24 h-24 rounded-full mx-auto mb-4 object-cover group-hover:scale-110 transition-transform">
+                            <h3 class="text-lg font-semibold mb-2">Alex Johnson</h3>
+                            <p class="text-primary text-sm mb-3">Full Stack Developer & CEO</p>
+                            <div class="flex flex-wrap gap-2 justify-center mb-4">
+                                <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">React</span>
+                                <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">Node.js</span>
+                                <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">AWS</span>
+                            </div>
+                            <div class="flex justify-center space-x-3">
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-github"></i>
+                                </a>
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-linkedin"></i>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Team Member 2 -->
+                        <div class="bg-dark rounded-xl p-6 text-center hover:bg-gray-800 transition-colors group">
+                            <!-- Professional female developer -->
+                            <img src="https://pixabay.com/get/g5ed74c98ff3d18fc201be4066ff2093473e118eeb06209b1e5b2ea071a15bb4563f8689041032d0f91e20e67caf787a694f588e4ea0e69ec8712335520075de5_1280.jpg" 
+                                 alt="Team member - Frontend Specialist" 
+                                 class="w-24 h-24 rounded-full mx-auto mb-4 object-cover group-hover:scale-110 transition-transform">
+                            <h3 class="text-lg font-semibold mb-2">Sarah Chen</h3>
+                            <p class="text-primary text-sm mb-3">Frontend Specialist</p>
+                            <div class="flex flex-wrap gap-2 justify-center mb-4">
+                                <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">Vue.js</span>
+                                <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">TypeScript</span>
+                                <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">Design</span>
+                            </div>
+                            <div class="flex justify-center space-x-3">
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-github"></i>
+                                </a>
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-linkedin"></i>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Team Member 3 -->
+                        <div class="bg-dark rounded-xl p-6 text-center hover:bg-gray-800 transition-colors group">
+                            <!-- Professional developer with beard -->
+                            <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400" 
+                                 alt="Team member - AI Specialist" 
+                                 class="w-24 h-24 rounded-full mx-auto mb-4 object-cover group-hover:scale-110 transition-transform">
+                            <h3 class="text-lg font-semibold mb-2">Marcus Rodriguez</h3>
+                            <p class="text-primary text-sm mb-3">AI/ML Engineer</p>
+                            <div class="flex flex-wrap gap-2 justify-center mb-4">
+                                <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">Python</span>
+                                <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">TensorFlow</span>
+                                <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">PyTorch</span>
+                            </div>
+                            <div class="flex justify-center space-x-3">
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-github"></i>
+                                </a>
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-linkedin"></i>
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Team Member 4 -->
+                        <div class="bg-dark rounded-xl p-6 text-center hover:bg-gray-800 transition-colors group">
+                            <!-- Professional young developer -->
+                            <img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400" 
+                                 alt="Team member - Mobile Developer" 
+                                 class="w-24 h-24 rounded-full mx-auto mb-4 object-cover group-hover:scale-110 transition-transform">
+                            <h3 class="text-lg font-semibold mb-2">David Kim</h3>
+                            <p class="text-primary text-sm mb-3">Mobile Developer</p>
+                            <div class="flex flex-wrap gap-2 justify-center mb-4">
+                                <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">Flutter</span>
+                                <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">React Native</span>
+                                <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">Kotlin</span>
+                            </div>
+                            <div class="flex justify-center space-x-3">
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-github"></i>
+                                </a>
+                                <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                                    <i class="fab fa-linkedin"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Portfolio Section -->
+            <section id="portfolio" class="py-20">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold mb-6">Our Portfolio</h2>
+                        <p class="text-xl text-gray-300 max-w-2xl mx-auto">
+                            Explore our latest projects and see how we've helped businesses 
+                            transform their digital presence.
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        <!-- Project 1 -->
+                        <div class="bg-dark-light rounded-xl overflow-hidden hover:scale-105 transition-transform duration-300 group">
+                            <!-- E-commerce platform screenshot -->
+                            <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=400" 
+                                 alt="E-commerce platform project showcase" 
+                                 class="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-300">
+                            <div class="p-6">
+                                <h3 class="text-xl font-semibold mb-2">E-Commerce Platform</h3>
+                                <p class="text-gray-300 text-sm mb-4">
+                                    Full-stack e-commerce solution with AI-powered recommendations and modern payment integration.
+                                </p>
+                                <div class="flex flex-wrap gap-2 mb-4">
+                                    <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">React</span>
+                                    <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">Node.js</span>
+                                    <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">MongoDB</span>
+                                </div>
+                                <button class="text-primary hover:text-indigo-400 text-sm font-medium">
+                                    View Project <i class="fas fa-arrow-right ml-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Project 2 -->
+                        <div class="bg-dark-light rounded-xl overflow-hidden hover:scale-105 transition-transform duration-300 group">
+                            <!-- AI dashboard interface -->
+                            <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=400" 
+                                 alt="AI analytics dashboard project" 
+                                 class="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-300">
+                            <div class="p-6">
+                                <h3 class="text-xl font-semibold mb-2">AI Analytics Dashboard</h3>
+                                <p class="text-gray-300 text-sm mb-4">
+                                    Real-time analytics dashboard with machine learning insights and predictive modeling.
+                                </p>
+                                <div class="flex flex-wrap gap-2 mb-4">
+                                    <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">Python</span>
+                                    <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">TensorFlow</span>
+                                    <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">D3.js</span>
+                                </div>
+                                <button class="text-primary hover:text-indigo-400 text-sm font-medium">
+                                    View Project <i class="fas fa-arrow-right ml-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Project 3 -->
+                        <div class="bg-dark-light rounded-xl overflow-hidden hover:scale-105 transition-transform duration-300 group">
+                            <!-- Mobile app mockup -->
+                            <img src="https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=400" 
+                                 alt="Mobile application interface design" 
+                                 class="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-300">
+                            <div class="p-6">
+                                <h3 class="text-xl font-semibold mb-2">Fitness Tracking App</h3>
+                                <p class="text-gray-300 text-sm mb-4">
+                                    Cross-platform mobile app with workout tracking, social features, and AI coaching.
+                                </p>
+                                <div class="flex flex-wrap gap-2 mb-4">
+                                    <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">Flutter</span>
+                                    <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">Firebase</span>
+                                    <span class="bg-accent/20 text-accent px-2 py-1 rounded-full text-xs">ML Kit</span>
+                                </div>
+                                <button class="text-primary hover:text-indigo-400 text-sm font-medium">
+                                    View Project <i class="fas fa-arrow-right ml-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Contact Section -->
+            <section id="contact" class="py-20 bg-dark-light">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="text-center mb-16">
+                        <h2 class="text-4xl font-bold mb-6">Start Your Project</h2>
+                        <p class="text-xl text-gray-300 max-w-2xl mx-auto">
+                            Ready to bring your ideas to life? Let's discuss your project 
+                            and create something amazing together.
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+                        <!-- Project Submission Form -->
+                        <div class="bg-dark rounded-xl p-8">
+                            <h3 class="text-2xl font-semibold mb-6">Submit Your Project</h3>
+                            <form class="space-y-6">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-300 mb-2">Full Name</label>
+                                        <input type="text" class="w-full bg-dark-light border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:border-primary focus:outline-none transition-colors" placeholder="John Doe">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-300 mb-2">Email</label>
+                                        <input type="email" class="w-full bg-dark-light border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:border-primary focus:outline-none transition-colors" placeholder="john@example.com">
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300 mb-2">Project Budget</label>
+                                    <select class="w-full bg-dark-light border border-gray-600 rounded-lg px-4 py-3 text-white focus:border-primary focus:outline-none transition-colors">
+                                        <option>Select Budget Range</option>
+                                        <option>$1,000 - $5,000</option>
+                                        <option>$5,000 - $15,000</option>
+                                        <option>$15,000 - $50,000</option>
+                                        <option>$50,000+</option>
+                                    </select>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300 mb-2">Project Description</label>
+                                    <textarea rows="5" class="w-full bg-dark-light border border-gray-600 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:border-primary focus:outline-none transition-colors" placeholder="Tell us about your project requirements, goals, and any specific features you need..."></textarea>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300 mb-2">Attach Files (Optional)</label>
+                                    <div class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center hover:border-primary transition-colors cursor-pointer">
+                                        <i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
+                                        <p class="text-gray-400">Drop files here or click to upload</p>
+                                        <p class="text-sm text-gray-500 mt-1">PDF, DOC, Images (Max 10MB)</p>
+                                    </div>
+                                </div>
+                                
+                                <button type="submit" class="w-full bg-primary hover:bg-indigo-700 text-white font-semibold py-3 rounded-lg transition-colors">
+                                    <i class="fas fa-paper-plane mr-2"></i>
+                                    Submit Project Request
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <!-- Contact Information -->
+                        <div class="space-y-8">
+                            <div class="bg-dark rounded-xl p-8">
+                                <h3 class="text-2xl font-semibold mb-6">Get In Touch</h3>
+                                
+                                <div class="space-y-6">
+                                    <div class="flex items-center space-x-4">
+                                        <div class="w-12 h-12 bg-primary/20 rounded-lg flex items-center justify-center">
+                                            <i class="fas fa-envelope text-primary"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium">Email</p>
+                                            <p class="text-gray-400">hello@drydevelopers.com</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="flex items-center space-x-4">
+                                        <div class="w-12 h-12 bg-secondary/20 rounded-lg flex items-center justify-center">
+                                            <i class="fab fa-whatsapp text-secondary"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium">WhatsApp</p>
+                                            <p class="text-gray-400">+1 (555) 123-4567</p>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="flex items-center space-x-4">
+                                        <div class="w-12 h-12 bg-accent/20 rounded-lg flex items-center justify-center">
+                                            <i class="fas fa-map-marker-alt text-accent"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium">Location</p>
+                                            <p class="text-gray-400">University Campus, Tech Hub</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-8 pt-8 border-t border-gray-700">
+                                    <p class="text-sm text-gray-400 mb-4">Follow us on social media</p>
+                                    <div class="flex space-x-4">
+                                        <a href="#" class="w-10 h-10 bg-dark-light rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                                            <i class="fab fa-github"></i>
+                                        </a>
+                                        <a href="#" class="w-10 h-10 bg-dark-light rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                                            <i class="fab fa-linkedin"></i>
+                                        </a>
+                                        <a href="#" class="w-10 h-10 bg-dark-light rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                                            <i class="fab fa-twitter"></i>
+                                        </a>
+                                        <a href="#" class="w-10 h-10 bg-dark-light rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                                            <i class="fab fa-instagram"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Quick Stats -->
+                            <div class="bg-gradient-to-br from-primary/10 to-secondary/10 rounded-xl p-8">
+                                <h3 class="text-xl font-semibold mb-4">Why Choose Us?</h3>
+                                <div class="space-y-4">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-gray-300">Average Response Time</span>
+                                        <span class="font-semibold text-primary">< 2 hours</span>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-gray-300">Project Success Rate</span>
+                                        <span class="font-semibold text-secondary">98%</span>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-gray-300">Client Satisfaction</span>
+                                        <span class="font-semibold text-accent">4.9/5.0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- DEVELOPER DASHBOARD VIEW -->
+        <div id="developer-view" class="view-container hidden">
+            <div class="min-h-screen bg-dark pt-16">
+                
+                <!-- Developer Header -->
+                <div class="bg-dark-light border-b border-gray-700">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <!-- Developer profile photo -->
+                                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&h=100" 
+                                     alt="Developer profile" 
+                                     class="w-16 h-16 rounded-full object-cover">
+                                <div>
+                                    <h1 class="text-2xl font-bold">Welcome back, Alex!</h1>
+                                    <p class="text-gray-400">Full Stack Developer</p>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center space-x-4">
+                                <div class="flex items-center space-x-2 bg-dark rounded-lg px-4 py-2">
+                                    <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                                    <span class="text-sm">Online</span>
+                                </div>
+                                <button class="bg-primary hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                                    <i class="fas fa-bell mr-2"></i>
+                                    3 Notifications
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Developer Dashboard Content -->
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                    
+                    <!-- Stats Overview -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Active Tasks</p>
+                                    <p class="text-2xl font-bold text-primary">3</p>
+                                </div>
+                                <div class="w-12 h-12 bg-primary/20 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-tasks text-primary"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Completed</p>
+                                    <p class="text-2xl font-bold text-secondary">12</p>
+                                </div>
+                                <div class="w-12 h-12 bg-secondary/20 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-check-circle text-secondary"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">This Month</p>
+                                    <p class="text-2xl font-bold text-accent">$2,400</p>
+                                </div>
+                                <div class="w-12 h-12 bg-accent/20 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-dollar-sign text-accent"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Rating</p>
+                                    <p class="text-2xl font-bold text-yellow-500">4.8/5</p>
+                                </div>
+                                <div class="w-12 h-12 bg-yellow-500/20 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-star text-yellow-500"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Content Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        
+                        <!-- Active Tasks -->
+                        <div class="lg:col-span-2">
+                            <div class="bg-dark-light rounded-xl p-6">
+                                <h2 class="text-xl font-semibold mb-6">Active Tasks</h2>
+                                
+                                <div class="space-y-4">
+                                    <!-- Task 1 -->
+                                    <div class="bg-dark rounded-lg p-4 border-l-4 border-primary">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <h3 class="font-semibold">E-commerce Frontend</h3>
+                                            <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">In Progress</span>
+                                        </div>
+                                        <p class="text-gray-400 text-sm mb-3">Build responsive product catalog with shopping cart functionality</p>
+                                        <div class="flex items-center justify-between">
+                                            <div class="text-sm text-gray-400">
+                                                <i class="fas fa-clock mr-1"></i>
+                                                Due: Dec 15, 2024
+                                            </div>
+                                            <div class="flex items-center space-x-2">
+                                                <div class="w-24 bg-gray-700 rounded-full h-2">
+                                                    <div class="bg-primary h-2 rounded-full" style="width: 65%"></div>
+                                                </div>
+                                                <span class="text-xs text-gray-400">65%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Task 2 -->
+                                    <div class="bg-dark rounded-lg p-4 border-l-4 border-secondary">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <h3 class="font-semibold">API Integration</h3>
+                                            <span class="bg-secondary/20 text-secondary px-2 py-1 rounded-full text-xs">Ready for Review</span>
+                                        </div>
+                                        <p class="text-gray-400 text-sm mb-3">Integrate third-party payment gateway with error handling</p>
+                                        <div class="flex items-center justify-between">
+                                            <div class="text-sm text-gray-400">
+                                                <i class="fas fa-clock mr-1"></i>
+                                                Due: Dec 10, 2024
+                                            </div>
+                                            <div class="flex items-center space-x-2">
+                                                <div class="w-24 bg-gray-700 rounded-full h-2">
+                                                    <div class="bg-secondary h-2 rounded-full" style="width: 90%"></div>
+                                                </div>
+                                                <span class="text-xs text-gray-400">90%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Task 3 -->
+                                    <div class="bg-dark rounded-lg p-4 border-l-4 border-accent">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <h3 class="font-semibold">Database Optimization</h3>
+                                            <span class="bg-yellow-500/20 text-yellow-500 px-2 py-1 rounded-full text-xs">Pending</span>
+                                        </div>
+                                        <p class="text-gray-400 text-sm mb-3">Optimize database queries for better performance</p>
+                                        <div class="flex items-center justify-between">
+                                            <div class="text-sm text-gray-400">
+                                                <i class="fas fa-clock mr-1"></i>
+                                                Due: Dec 20, 2024
+                                            </div>
+                                            <div class="flex items-center space-x-2">
+                                                <div class="w-24 bg-gray-700 rounded-full h-2">
+                                                    <div class="bg-accent h-2 rounded-full" style="width: 20%"></div>
+                                                </div>
+                                                <span class="text-xs text-gray-400">20%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button class="w-full mt-6 bg-primary hover:bg-indigo-700 text-white py-3 rounded-lg transition-colors">
+                                    <i class="fas fa-upload mr-2"></i>
+                                    Submit Completed Work
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Sidebar -->
+                        <div class="space-y-6">
+                            
+                            <!-- Recent Notifications -->
+                            <div class="bg-dark-light rounded-xl p-6">
+                                <h3 class="text-lg font-semibold mb-4">Recent Notifications</h3>
+                                <div class="space-y-3">
+                                    <div class="flex items-start space-x-3">
+                                        <div class="w-2 h-2 bg-primary rounded-full mt-2"></div>
+                                        <div>
+                                            <p class="text-sm">New task assigned: Mobile App UI</p>
+                                            <p class="text-xs text-gray-400">2 hours ago</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start space-x-3">
+                                        <div class="w-2 h-2 bg-secondary rounded-full mt-2"></div>
+                                        <div>
+                                            <p class="text-sm">Payment processed: $800</p>
+                                            <p class="text-xs text-gray-400">1 day ago</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-start space-x-3">
+                                        <div class="w-2 h-2 bg-accent rounded-full mt-2"></div>
+                                        <div>
+                                            <p class="text-sm">Profile approved by admin</p>
+                                            <p class="text-xs text-gray-400">2 days ago</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Skills & Progress -->
+                            <div class="bg-dark-light rounded-xl p-6">
+                                <h3 class="text-lg font-semibold mb-4">Skills & Progress</h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>React.js</span>
+                                            <span class="text-primary">95%</span>
+                                        </div>
+                                        <div class="w-full bg-gray-700 rounded-full h-2">
+                                            <div class="bg-primary h-2 rounded-full" style="width: 95%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>Node.js</span>
+                                            <span class="text-secondary">88%</span>
+                                        </div>
+                                        <div class="w-full bg-gray-700 rounded-full h-2">
+                                            <div class="bg-secondary h-2 rounded-full" style="width: 88%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>MongoDB</span>
+                                            <span class="text-accent">82%</span>
+                                        </div>
+                                        <div class="w-full bg-gray-700 rounded-full h-2">
+                                            <div class="bg-accent h-2 rounded-full" style="width: 82%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Quick Actions -->
+                            <div class="bg-dark-light rounded-xl p-6">
+                                <h3 class="text-lg font-semibold mb-4">Quick Actions</h3>
+                                <div class="space-y-3">
+                                    <button class="w-full bg-dark hover:bg-gray-700 text-left px-4 py-3 rounded-lg transition-colors">
+                                        <i class="fas fa-user-edit mr-3 text-primary"></i>
+                                        Edit Profile
+                                    </button>
+                                    <button class="w-full bg-dark hover:bg-gray-700 text-left px-4 py-3 rounded-lg transition-colors">
+                                        <i class="fas fa-chart-line mr-3 text-secondary"></i>
+                                        View Earnings
+                                    </button>
+                                    <button class="w-full bg-dark hover:bg-gray-700 text-left px-4 py-3 rounded-lg transition-colors">
+                                        <i class="fas fa-comments mr-3 text-accent"></i>
+                                        Team Chat
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADMIN DASHBOARD VIEW -->
+        <div id="admin-view" class="view-container hidden">
+            <div class="min-h-screen bg-dark pt-16">
+                
+                <!-- Admin Header -->
+                <div class="bg-dark-light border-b border-gray-700">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h1 class="text-2xl font-bold">Admin Dashboard</h1>
+                                <p class="text-gray-400">Manage your software house operations</p>
+                            </div>
+                            
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-dark rounded-lg px-4 py-2">
+                                    <span class="text-sm text-gray-400">Total Revenue: </span>
+                                    <span class="text-lg font-semibold text-secondary">$47,890</span>
+                                </div>
+                                <button class="bg-primary hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                                    <i class="fas fa-plus mr-2"></i>
+                                    Add New Project
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Dashboard Content -->
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                    
+                    <!-- Admin Stats -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Total Projects</p>
+                                    <p class="text-2xl font-bold text-primary">47</p>
+                                </div>
+                                <i class="fas fa-project-diagram text-2xl text-primary/50"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Active Developers</p>
+                                    <p class="text-2xl font-bold text-secondary">23</p>
+                                </div>
+                                <i class="fas fa-users text-2xl text-secondary/50"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Pending Tasks</p>
+                                    <p class="text-2xl font-bold text-accent">12</p>
+                                </div>
+                                <i class="fas fa-clock text-2xl text-accent/50"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">Client Requests</p>
+                                    <p class="text-2xl font-bold text-red-500">8</p>
+                                </div>
+                                <i class="fas fa-envelope text-2xl text-red-500/50"></i>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-light rounded-xl p-6">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-sm">This Month</p>
+                                    <p class="text-2xl font-bold text-green-500">$12.4K</p>
+                                </div>
+                                <i class="fas fa-dollar-sign text-2xl text-green-500/50"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Admin Tabs -->
+                    <div class="bg-dark-light rounded-xl p-6">
+                        <div class="border-b border-gray-700 mb-6">
+                            <nav class="flex space-x-8">
+                                <button class="admin-tab-btn py-2 px-1 border-b-2 border-primary text-primary font-medium text-sm" data-tab="developers">
+                                    Developers
+                                </button>
+                                <button class="admin-tab-btn py-2 px-1 border-b-2 border-transparent text-gray-400 font-medium text-sm hover:text-gray-300" data-tab="projects">
+                                    Projects
+                                </button>
+                                <button class="admin-tab-btn py-2 px-1 border-b-2 border-transparent text-gray-400 font-medium text-sm hover:text-gray-300" data-tab="tasks">
+                                    Task Management
+                                </button>
+                                <button class="admin-tab-btn py-2 px-1 border-b-2 border-transparent text-gray-400 font-medium text-sm hover:text-gray-300" data-tab="clients">
+                                    Client Requests
+                                </button>
+                            </nav>
+                        </div>
+
+                        <!-- Developers Tab -->
+                        <div id="admin-developers" class="admin-tab-content">
+                            <div class="flex items-center justify-between mb-6">
+                                <h3 class="text-xl font-semibold">Developer Management</h3>
+                                <div class="flex space-x-3">
+                                    <button class="bg-secondary hover:bg-green-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                                        <i class="fas fa-user-plus mr-2"></i>
+                                        Approve Pending
+                                    </button>
+                                    <button class="bg-primary hover:bg-indigo-700 px-4 py-2 rounded-lg text-sm transition-colors">
+                                        <i class="fas fa-download mr-2"></i>
+                                        Export Report
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Developer List -->
+                            <div class="space-y-4">
+                                <!-- Developer 1 -->
+                                <div class="bg-dark rounded-lg p-4 flex items-center justify-between">
+                                    <div class="flex items-center space-x-4">
+                                        <!-- Developer photo -->
+                                        <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80" 
+                                             alt="Developer profile" 
+                                             class="w-12 h-12 rounded-full object-cover">
+                                        <div>
+                                            <h4 class="font-semibold">Alex Johnson</h4>
+                                            <p class="text-gray-400 text-sm">Full Stack Developer</p>
+                                            <div class="flex items-center space-x-2 mt-1">
+                                                <span class="bg-green-500/20 text-green-400 px-2 py-1 rounded-full text-xs">Active</span>
+                                                <span class="text-yellow-500 text-sm">
+                                                    <i class="fas fa-star mr-1"></i>
+                                                    4.8
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-3">
+                                        <div class="text-right">
+                                            <p class="text-sm text-gray-400">Completed Tasks</p>
+                                            <p class="font-semibold">12</p>
+                                        </div>
+                                        <div class="text-right">
+                                            <p class="text-sm text-gray-400">Earnings</p>
+                                            <p class="font-semibold text-secondary">$2,400</p>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button class="bg-primary/20 text-primary px-3 py-1 rounded text-xs hover:bg-primary/30 transition-colors">
+                                                <i class="fas fa-tasks mr-1"></i>
+                                                Assign Task
+                                            </button>
+                                            <button class="bg-gray-600/20 text-gray-400 px-3 py-1 rounded text-xs hover:bg-gray-600/30 transition-colors">
+                                                <i class="fas fa-edit mr-1"></i>
+                                                Edit
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Developer 2 -->
+                                <div class="bg-dark rounded-lg p-4 flex items-center justify-between">
+                                    <div class="flex items-center space-x-4">
+                                        <!-- Developer photo -->
+                                        <img src="https://pixabay.com/get/g452ed383003db2fc2edd05a2b42e451632e9b6e6e4c13b13ee380ec20a0269166e7e60381e237d15072b4f0131a36935c44d050b5c0ee4f1a889731e445fbabe_1280.jpg" 
+                                             alt="Developer profile" 
+                                             class="w-12 h-12 rounded-full object-cover">
+                                        <div>
+                                            <h4 class="font-semibold">Sarah Chen</h4>
+                                            <p class="text-gray-400 text-sm">Frontend Specialist</p>
+                                            <div class="flex items-center space-x-2 mt-1">
+                                                <span class="bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded-full text-xs">Pending</span>
+                                                <span class="text-gray-500 text-sm">
+                                                    <i class="fas fa-star mr-1"></i>
+                                                    New
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-3">
+                                        <div class="text-right">
+                                            <p class="text-sm text-gray-400">Completed Tasks</p>
+                                            <p class="font-semibold">0</p>
+                                        </div>
+                                        <div class="text-right">
+                                            <p class="text-sm text-gray-400">Earnings</p>
+                                            <p class="font-semibold text-gray-500">$0</p>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button class="bg-secondary/20 text-secondary px-3 py-1 rounded text-xs hover:bg-secondary/30 transition-colors">
+                                                <i class="fas fa-check mr-1"></i>
+                                                Approve
+                                            </button>
+                                            <button class="bg-red-500/20 text-red-400 px-3 py-1 rounded text-xs hover:bg-red-500/30 transition-colors">
+                                                <i class="fas fa-times mr-1"></i>
+                                                Reject
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Projects Tab (Hidden by default) -->
+                        <div id="admin-projects" class="admin-tab-content hidden">
+                            <h3 class="text-xl font-semibold mb-6">Project Portfolio Management</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <div class="bg-dark rounded-lg p-6">
+                                    <h4 class="font-semibold mb-2">E-commerce Platform</h4>
+                                    <p class="text-gray-400 text-sm mb-4">Complete online store with payment integration</p>
+                                    <div class="flex justify-between items-center">
+                                        <span class="bg-green-500/20 text-green-400 px-2 py-1 rounded-full text-xs">Completed</span>
+                                        <button class="text-primary hover:text-indigo-400 text-sm">Edit</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tasks Tab (Hidden by default) -->
+                        <div id="admin-tasks" class="admin-tab-content hidden">
+                            <h3 class="text-xl font-semibold mb-6">Task Assignment & Tracking</h3>
+                            <div class="space-y-4">
+                                <div class="bg-dark rounded-lg p-4">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <h4 class="font-semibold">Mobile App Development</h4>
+                                            <p class="text-gray-400 text-sm">Assigned to David Kim</p>
+                                        </div>
+                                        <div class="flex items-center space-x-3">
+                                            <span class="bg-primary/20 text-primary px-2 py-1 rounded-full text-xs">In Progress</span>
+                                            <button class="text-primary hover:text-indigo-400 text-sm">View Details</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Clients Tab (Hidden by default) -->
+                        <div id="admin-clients" class="admin-tab-content hidden">
+                            <h3 class="text-xl font-semibold mb-6">Client Project Requests</h3>
+                            <div class="space-y-4">
+                                <div class="bg-dark rounded-lg p-4">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <h4 class="font-semibold">Restaurant Website</h4>
+                                            <p class="text-gray-400 text-sm">From: John Smith | Budget: $5,000-$15,000</p>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button class="bg-secondary/20 text-secondary px-3 py-1 rounded text-xs">Accept</button>
+                                            <button class="bg-red-500/20 text-red-400 px-3 py-1 rounded text-xs">Decline</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark-light py-12 border-t border-gray-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div class="space-y-4">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
+                            <i class="fas fa-code text-white text-sm"></i>
+                        </div>
+                        <span class="text-lg font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                            DRY Developers
+                        </span>
+                    </div>
+                    <p class="text-gray-400 text-sm">
+                        Professional software house delivering innovative digital solutions 
+                        that scale with your business needs.
+                    </p>
+                </div>
+                
+                <div>
+                    <h3 class="font-semibold mb-4">Services</h3>
+                    <ul class="space-y-2 text-sm text-gray-400">
+                        <li><a href="#" class="hover:text-primary transition-colors">Web Development</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">AI Solutions</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Mobile Apps</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Automation</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="font-semibold mb-4">Company</h3>
+                    <ul class="space-y-2 text-sm text-gray-400">
+                        <li><a href="#" class="hover:text-primary transition-colors">About Us</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Our Team</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Portfolio</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Contact</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="font-semibold mb-4">Connect</h3>
+                    <div class="flex space-x-3 mb-4">
+                        <a href="#" class="w-8 h-8 bg-dark rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                            <i class="fab fa-github text-sm"></i>
+                        </a>
+                        <a href="#" class="w-8 h-8 bg-dark rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                            <i class="fab fa-linkedin text-sm"></i>
+                        </a>
+                        <a href="#" class="w-8 h-8 bg-dark rounded-lg flex items-center justify-center hover:bg-primary transition-colors">
+                            <i class="fab fa-twitter text-sm"></i>
+                        </a>
+                    </div>
+                    <p class="text-gray-400 text-sm">hello@drydevelopers.com</p>
+                </div>
+            </div>
+            
+            <div class="border-t border-gray-700 mt-8 pt-8 text-center">
+                <p class="text-gray-400 text-sm">
+                    © 2024 DRY Developers. All rights reserved. | Don't Repeat Yourself - We Build Once, Scale Forever.
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        (function() {
+            // View switching functionality
+            function showView(viewName) {
+                const views = ['public', 'developer', 'admin'];
+                views.forEach(view => {
+                    const element = document.getElementById(`${view}-view`);
+                    if (element) {
+                        element.classList.add('hidden');
+                    }
+                });
+                
+                const targetView = document.getElementById(`${viewName}-view`);
+                if (targetView) {
+                    targetView.classList.remove('hidden');
+                }
+            }
+
+            // Make showView globally accessible
+            window.showView = showView;
+
+            // Animated counter functionality
+            function animateCounters() {
+                const counters = document.querySelectorAll('[data-target]');
+                
+                counters.forEach(counter => {
+                    const target = parseInt(counter.getAttribute('data-target'));
+                    const duration = 2000; // 2 seconds
+                    const step = target / (duration / 16); // 60fps
+                    let current = 0;
+                    
+                    const updateCounter = () => {
+                        current += step;
+                        if (current < target) {
+                            counter.textContent = Math.floor(current);
+                            requestAnimationFrame(updateCounter);
+                        } else {
+                            counter.textContent = target;
+                        }
+                    };
+                    
+                    updateCounter();
+                });
+            }
+
+            // Smooth scroll for navigation links
+            function initSmoothScroll() {
+                const navLinks = document.querySelectorAll('a[href^="#"]');
+                navLinks.forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const targetId = link.getAttribute('href').substring(1);
+                        const targetElement = document.getElementById(targetId);
+                        
+                        if (targetElement) {
+                            targetElement.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'start'
+                            });
+                        }
+                    });
+                });
+            }
+
+            // Navbar scroll effect
+            function initNavbarScroll() {
+                const navbar = document.getElementById('navbar');
+                let lastScrollY = window.scrollY;
+
+                window.addEventListener('scroll', () => {
+                    const currentScrollY = window.scrollY;
+                    
+                    if (currentScrollY > 100) {
+                        navbar.classList.add('bg-dark/90');
+                        navbar.classList.add('backdrop-blur-lg');
+                    } else {
+                        navbar.classList.remove('bg-dark/90');
+                        navbar.classList.remove('backdrop-blur-lg');
+                    }
+
+                    lastScrollY = currentScrollY;
+                });
+            }
+
+            // Admin tab functionality
+            function initAdminTabs() {
+                const tabButtons = document.querySelectorAll('.admin-tab-btn');
+                const tabContents = document.querySelectorAll('.admin-tab-content');
+
+                tabButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        const targetTab = button.getAttribute('data-tab');
+                        
+                        // Update button states
+                        tabButtons.forEach(btn => {
+                            btn.classList.remove('border-primary', 'text-primary');
+                            btn.classList.add('border-transparent', 'text-gray-400');
+                        });
+                        button.classList.add('border-primary', 'text-primary');
+                        button.classList.remove('border-transparent', 'text-gray-400');
+                        
+                        // Update content visibility
+                        tabContents.forEach(content => {
+                            content.classList.add('hidden');
+                        });
+                        const targetContent = document.getElementById(`admin-${targetTab}`);
+                        if (targetContent) {
+                            targetContent.classList.remove('hidden');
+                        }
+                    });
+                });
+            }
+
+            // Initialize all functionality when DOM is loaded
+            document.addEventListener('DOMContentLoaded', () => {
+                // Start with public view
+                showView('public');
+                
+                // Initialize features
+                animateCounters();
+                initSmoothScroll();
+                initNavbarScroll();
+                initAdminTabs();
+
+                // Add some interactivity delays for better UX
+                setTimeout(() => {
+                    const animatedElements = document.querySelectorAll('.animate-fade-in-up');
+                    animatedElements.forEach((el, index) => {
+                        setTimeout(() => {
+                            el.style.opacity = '1';
+                            el.style.transform = 'translateY(0)';
+                        }, index * 200);
+                    });
+                }, 100);
+            });
+
+            // TODO: Implement business logic, API calls, and state management
+            // TODO: Add form validation and submission handlers
+            // TODO: Integrate with backend APIs for data persistence
+            // TODO: Add real-time notifications using WebSocket connections
+            // TODO: Implement file upload functionality with progress tracking
+            // TODO: Add search and filtering capabilities for admin dashboard
+            // TODO: Integrate with payment processing APIs
+            // TODO: Add user authentication and authorization
+            // TODO: Implement data export functionality (PDF/CSV)
+            // TODO: Add drag-and-drop file upload interface
+        })();
+    </script>
+</body>
+</html>
